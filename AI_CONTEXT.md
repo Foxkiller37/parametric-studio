@@ -12,15 +12,16 @@
 - ЧПУ-ограничения: учитывать рабочее поле станка (безопасный предел `2970 × 2970 мм`).
 
 ## 3. Структура модулей
-- [ ] `core/params_schema.json` — единый JSON-контракт параметров проекта
-- [ ] `core/heightmap.js` / `core/heightmap.py` — чистая математика рельефа (волны, кольца, turbulence)
-- [ ] `frontend/viewer.js` — 3D-сцена Three.js + оверлей Depth Map
-- [ ] `frontend/studio.html` — UI с вкладками, ползунками и превью Live 2D Relief
+- [x] `core/params_schema.json` — единый JSON-контракт параметров проекта
+- [x] `core/heightmap.js` — чистая математика рельефа (волны, кольца, noise, turbulence, симметрия)
+- [ ] `core/heightmap.py` — порт математики рельефа на Python для бэкенда/экспорта
+- [x] `frontend/viewer.js` — 3D-сцена Three.js + оверлей Depth Map (исправлен поворот вертикальных реек)
+- [x] `frontend/studio.html` — UI с ползунками и превью Live 2D Relief (исправлен синтаксис шаблонной строки)
 - [ ] `backend/models.py` / `views.py` — Django API для сохранения `params_json`
 - [ ] `exports/export_dxf.py` — экспорт контуров и маркировки деталей (Part Labels)
 
 ## 4. Текущая точка остановки
-- **Последний коммит:** инициализация репозитория и структуры папок.
-- **Что сделано:** проанализирован референс Formuco, выбрана модульная архитектура, создан Git-репозиторий.
-- **Следующий шаг:** зафиксировать `core/params_schema.json` и написать `core/heightmap.js`.
+- **Последний коммит:** `fix(frontend): fix slat rotation and template string syntax in studio.html`.
+- **Что сделано:** рабочий MVP фронтенда в браузере (3D-вьюпорт + 2D heightmap + Depth Map + симметрия + вертикальная/горизонтальная ориентация).
+- **Следующий шаг:** выбрать направление — (А) `exports/export_dxf.py` + `core/heightmap.py` для генерации реальных DXF-контуров реек, либо (Б) `backend/` (Django API для сохранения проектов).
 - **Известные проблемы / TODO:** нет.

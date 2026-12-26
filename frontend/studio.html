@@ -234,7 +234,7 @@
 
       drawReliefPreview();
       const { slatCount } = viewer.update(params);
-      hud.textContent = \Рейки: \ шт. | Размер: \ × \ мм\;
+      hud.textContent = 'Рейки: ' + slatCount + ' шт. | Размер: ' + params.wall.width + ' × ' + params.wall.height + ' мм';
     }
 
     document.querySelectorAll('input, select').forEach(el => {
@@ -254,3 +254,4 @@
   </script>
 </body>
 </html>
+

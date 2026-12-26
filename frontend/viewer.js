@@ -181,14 +181,13 @@ export class ParametricViewer {
       mesh.receiveShadow = true;
 
       if (isHorizontal) {
-        // x уже вдоль ширины; поворачиваем профиль вокруг X, чтобы вылет шёл по +Z
-        mesh.rotation.x = Math.PI / 2;
+        // Профиль: X = ширина стены, Y = вылет вперёд (+Z)
+        mesh.rotation.set(Math.PI / 2, 0, 0);
         mesh.position.set(0, posAlongSpan, 0);
       } else {
-        // поворачиваем профиль вертикально (вдоль Y), вылет идёт по +Z
-        mesh.rotation.y = Math.PI / 2;
-        mesh.rotation.x = Math.PI / 2;
-        mesh.rotation.z = Math.PI / 2;
+        // Поворачиваем профиль вокруг Z (длина встаёт вертикально по Y)
+        // и вокруг Y (вылет смотрит вперёд по +Z)
+        mesh.rotation.set(0, -Math.PI / 2, Math.PI / 2);
         mesh.position.set(posAlongSpan, 0, 0);
       }
 
