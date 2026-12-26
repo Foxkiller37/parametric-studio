@@ -1,0 +1,46 @@
+﻿{
+  "version": "1.0",
+  "units": "mm",
+  "wall": {
+    "width": 1200,
+    "height": 1000,
+    "maxDepth": 85,
+    "baseDepth": 15,
+    "backplateThickness": 18,
+    "edgeMargin": 20
+  },
+  "sheet": {
+    "width": 2440,
+    "height": 1220,
+    "maxSafeSize": 2970,
+    "kerf": 6.0
+  },
+  "slats": {
+    "orientation": "vertical",
+    "spacing": 35,
+    "thickness": 18,
+    "tiltAngle": 0,
+    "mirrorMode": "none",
+    "curveResolution": 48,
+    "color": "#c8a175"
+  },
+  "relief": {
+    "type": "waves",
+    "waveStyle": "rings",
+    "waveProfile": "sine",
+    "frequency": 2.5,
+    "amplitude": 1.0,
+    "angle": 0,
+    "centerX": 0.5,
+    "centerY": 0.5,
+    "turbulence": {
+      "amount": 0.0,
+      "scale": 2.0,
+      "octaves": 2
+    }
+  },
+  "backplate": {
+    "enabled": true,
+    "color": "#2f2f2f"
+  }
+}
