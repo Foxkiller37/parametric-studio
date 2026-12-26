@@ -1,0 +1,256 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parametric Studio — MVP</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #111317;
+      color: #e6e8ec;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .sidebar {
+      width: 310px;
+      background: #1a1d24;
+      border-right: 1px solid #2b303a;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    .sub { font-size: 12px; color: #9aa3b2; margin: 0; }
+    .section {
+      border-top: 1px solid #2b303a;
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #8b95a7;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 12px;
+      gap: 4px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .val { color: #67b7ff; font-variant-numeric: tabular-nums; }
+    input[type="range"], select {
+      width: 100%;
+      background: #111317;
+      color: #e6e8ec;
+      border: 1px solid #2f3542;
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+    button {
+      background: #2b5cff;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.secondary { background: #2a2f3a; }
+    #relief-canvas {
+      width: 100%;
+      height: 150px;
+      border-radius: 8px;
+      border: 1px solid #2b303a;
+      display: block;
+    }
+    .viewport {
+      flex: 1;
+      position: relative;
+    }
+    .hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(20, 22, 28, 0.82);
+      border: 1px solid #2b303a;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      pointer-events: none;
+    }
+    .hud-actions {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      gap: 8px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div>
+      <h1>Parametric Studio</h1>
+      <p class="sub">Live 2D Relief + 3D Slats</p>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Live 2D Relief</div>
+      <canvas id="relief-canvas" width="240" height="150"></canvas>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Стена (мм)</div>
+      <label><span class="row">Ширина <span class="val" id="v-width">1200</span></span>
+        <input id="width" type="range" min="400" max="2970" step="10" value="1200" /></label>
+      <label><span class="row">Высота <span class="val" id="v-height">1000</span></span>
+        <input id="height" type="range" min="400" max="2970" step="10" value="1000" /></label>
+      <label><span class="row">Макс. вылет <span class="val" id="v-maxDepth">85</span></span>
+        <input id="maxDepth" type="range" min="25" max="160" step="5" value="85" /></label>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Рейки</div>
+      <label>Ориентация
+        <select id="orientation">
+          <option value="vertical">Вертикальные</option>
+          <option value="horizontal">Горизонтальные</option>
+        </select>
+      </label>
+      <label><span class="row">Шаг <span class="val" id="v-spacing">35</span></span>
+        <input id="spacing" type="range" min="15" max="100" step="1" value="35" /></label>
+      <label><span class="row">Толщина <span class="val" id="v-thickness">18</span></span>
+        <input id="thickness" type="range" min="6" max="40" step="1" value="18" /></label>
+      <label>Симметрия
+        <select id="mirrorMode">
+          <option value="none">Без симметрии</option>
+          <option value="x">По X (2 зеркала)</option>
+          <option value="y">По Y (2 зеркала)</option>
+          <option value="quad">4-way Quad</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Рельеф</div>
+      <label>Движок
+        <select id="reliefType">
+          <option value="waves">Waves</option>
+          <option value="noise">Noise</option>
+        </select>
+      </label>
+      <label>Стиль волны
+        <select id="waveStyle">
+          <option value="rings">Rings (Radial)</option>
+          <option value="linear">Linear Wave</option>
+        </select>
+      </label>
+      <label><span class="row">Частота <span class="val" id="v-frequency">2.5</span></span>
+        <input id="frequency" type="range" min="0.5" max="8" step="0.1" value="2.5" /></label>
+      <label><span class="row">Turbulence <span class="val" id="v-turbulence">0.0</span></span>
+        <input id="turbulence" type="range" min="0" max="0.8" step="0.02" value="0" /></label>
+    </div>
+  </aside>
+
+  <main class="viewport" id="viewport">
+    <div class="hud" id="hud">Рейки: — | Размер: 1200 × 1000 мм</div>
+    <div class="hud-actions">
+      <button class="secondary" id="btn-depth">Depth Map</button>
+      <button class="secondary" id="btn-reset">Reset View</button>
+    </div>
+  </main>
+
+  <script type="module">
+    import { ParametricViewer } from './viewer.js';
+    import { sampleHeight } from '../core/heightmap.js';
+
+    const params = await (await fetch('../core/params_schema.json')).json();
+    const viewer = new ParametricViewer(document.getElementById('viewport'));
+    const reliefCanvas = document.getElementById('relief-canvas');
+    const rCtx = reliefCanvas.getContext('2d');
+    const hud = document.getElementById('hud');
+
+    function drawReliefPreview() {
+      const w = reliefCanvas.width;
+      const h = reliefCanvas.height;
+      const img = rCtx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        const v = 1 - y / (h - 1);
+        for (let x = 0; x < w; x++) {
+          const u = x / (w - 1);
+          const val = Math.round(sampleHeight(u, v, params) * 255);
+          const idx = (y * w + x) * 4;
+          img.data[idx] = val;
+          img.data[idx + 1] = val;
+          img.data[idx + 2] = val;
+          img.data[idx + 3] = 255;
+        }
+      }
+      rCtx.putImageData(img, 0, 0);
+    }
+
+    function syncUI() {
+      params.wall.width = Number(document.getElementById('width').value);
+      params.wall.height = Number(document.getElementById('height').value);
+      params.wall.maxDepth = Number(document.getElementById('maxDepth').value);
+      params.slats.orientation = document.getElementById('orientation').value;
+      params.slats.spacing = Number(document.getElementById('spacing').value);
+      params.slats.thickness = Number(document.getElementById('thickness').value);
+      params.slats.mirrorMode = document.getElementById('mirrorMode').value;
+      params.relief.type = document.getElementById('reliefType').value;
+      params.relief.waveStyle = document.getElementById('waveStyle').value;
+      params.relief.frequency = Number(document.getElementById('frequency').value);
+      params.relief.turbulence.amount = Number(document.getElementById('turbulence').value);
+
+      document.getElementById('v-width').textContent = params.wall.width;
+      document.getElementById('v-height').textContent = params.wall.height;
+      document.getElementById('v-maxDepth').textContent = params.wall.maxDepth;
+      document.getElementById('v-spacing').textContent = params.slats.spacing;
+      document.getElementById('v-thickness').textContent = params.slats.thickness;
+      document.getElementById('v-frequency').textContent = params.relief.frequency.toFixed(1);
+      document.getElementById('v-turbulence').textContent = params.relief.turbulence.amount.toFixed(2);
+
+      drawReliefPreview();
+      const { slatCount } = viewer.update(params);
+      hud.textContent = \Рейки: \ шт. | Размер: \ × \ мм\;
+    }
+
+    document.querySelectorAll('input, select').forEach(el => {
+      el.addEventListener('input', syncUI);
+      el.addEventListener('change', syncUI);
+    });
+
+    let depthOn = false;
+    document.getElementById('btn-depth').addEventListener('click', () => {
+      depthOn = !depthOn;
+      viewer.setDepthMap(depthOn);
+      syncUI();
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => viewer.resetCamera());
+
+    syncUI();
+  </script>
+</body>
+</html>
