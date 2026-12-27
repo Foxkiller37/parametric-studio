@@ -105,8 +105,8 @@ def export_wall_dxf(params: dict, out_path: str | None = None) -> str:
     doc.layers.add("BACKPLATE", color=3)  # Зелёный — задняя панель и пазы
     doc.layers.add("SHEET", color=8)      # Серый — границы листа
 
-    sheet_w = float(params.get("sheet", {}).get("width", 2970))
-    sheet_h = float(params.get("sheet", {}).get("height", 1500))
+    sheet_w = float(params.get("sheet", {}).get("width", 3000))
+    sheet_h = float(params.get("sheet", {}).get("height", 2000))
     wall = params.get("wall", {})
     wall_w = float(wall.get("width", 1500))
     wall_h = float(wall.get("height", 900))
@@ -198,4 +198,5 @@ if __name__ == "__main__":
 
 def build_slats_dxf(params: dict, out_path: str | None = None) -> str:
     return export_wall_dxf(params, out_path)
+
 

@@ -65,18 +65,18 @@
             <label>
               <span>Пресет формата</span>
               <select id="sheetPreset">
-                <option value="2970x1500" selected>2970 × 1500 мм (Макс. поле ЧПУ)</option>
+                <option value="3000x2000" selected>3000 × 2000 мм (Поле Woodtec H2030C)</option>
                 <option value="2440x1220">2440 × 1220 мм (Стандарт)</option>
                 <option value="1525x1525">1525 × 1525 мм (ФК)</option>
               </select>
             </label>
             <div class="grid-2">
-              <label><span>Длина, мм</span><input id="sheetW" type="number" min="500" max="2970" value="2970" /></label>
-              <label><span>Ширина, мм</span><input id="sheetH" type="number" min="500" max="2970" value="1500" /></label>
+              <label><span>Длина, мм</span><input id="sheetW" type="number" min="500" max="3000" value="3000" /></label>
+              <label><span>Ширина, мм</span><input id="sheetH" type="number" min="500" max="2000" value="2000" /></label>
             </div>
             <div class="grid-2">
               <div class="stat-box"><div class="stat-lbl">Площадь листа</div><div class="stat-val" id="v-sheetArea">4.46 м²</div></div>
-              <div class="stat-box"><div class="stat-lbl">Лимит ЧПУ</div><div class="stat-val">2970×2970</div></div>
+              <div class="stat-box"><div class="stat-lbl">Лимит ЧПУ</div><div class="stat-val">3000×2000</div></div>
             </div>
           </div>
         </details>
@@ -379,7 +379,7 @@
           <div class="acc-body">
             <div class="layer-item"><span>Станок</span><b>Woodtec H2030C</b></div>
             <div class="layer-item"><span>Шпиндель</span><b>6 кВт (воздух)</b></div>
-            <div class="layer-item"><span>Поле (макс.)</span><b>2970×2970 мм</b></div>
+            <div class="layer-item"><span>Поле (макс.)</span><b>3000×2000 мм</b></div>
             <label>
               <span class="row"><span>Подача резки (мм/мин)</span><span class="val" id="v-feedRate">4500</span></span>
               <input id="feedRate" type="range" min="1500" max="10000" step="250" value="4500" />
@@ -428,9 +428,10 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=2"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>
+
 
 
 

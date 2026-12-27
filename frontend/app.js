@@ -1,10 +1,10 @@
 ﻿// frontend/app.js — состояние, UI, генераторы рельефа, система L-Hook, 3D-вьюпорт и экспорт DXF
-import { ParametricViewer } from './viewer.js?v=4';
+import { ParametricViewer } from './viewer.js?v=5';
 import { sampleHeight, setCustomHeightmap } from '../core/heightmap.js?v=4';
 import { createNestingController } from './nesting.js?v=2';
 
 const params = {
-  sheet: { width: 2970, height: 1500, kerf: 6.0 },
+  sheet: { width: 3000, height: 2000, kerf: 6.0 },
   wall: { width: 1500, height: 900, baseDepth: 50, maxDepth: 85, backplateThickness: 21 },
   slats: { orientation: 'horizontal', spacing: 50, thickness: 21 },
   relief: { mode: 'waves', frequency: 2.5, amplitude: 1.0, flipH: false, flipV: false, invert: false },
@@ -74,8 +74,8 @@ function updateStats() {
 }
 
 function syncUI() {
-  params.sheet.width = Number(document.getElementById('sheetW')?.value || 2970);
-  params.sheet.height = Number(document.getElementById('sheetH')?.value || 1500);
+  params.sheet.width = Number(document.getElementById('sheetW')?.value || 3000);
+  params.sheet.height = Number(document.getElementById('sheetH')?.value || 2000);
   params.sheet.kerf = Number(document.getElementById('sheetKerf')?.value || 6);
   params.wall.backplateThickness = Number(document.getElementById('bpThick')?.value || 21);
 
@@ -345,6 +345,7 @@ document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
 });
 
 syncUI();
+
 
 
 
