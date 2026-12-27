@@ -183,7 +183,8 @@ export function sampleHeight(u, v, params) {
 
 export function sampleDepthMm(u, v, params) {
   const h = sampleHeight(u, v, params);
-  const base = params.wall.baseDepth ?? 15.0;
+  const base = params.wall.baseDepth ?? 50.0;
   const maxD = params.wall.maxDepth ?? 85.0;
   return base + h * Math.max(0.0, maxD - base);
 }
+

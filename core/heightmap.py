@@ -133,6 +133,7 @@ def sample_height(u: float, v: float, params: dict) -> float:
 
 def sample_depth_mm(u: float, v: float, params: dict) -> float:
     h = sample_height(u, v, params)
-    base = params["wall"].get("baseDepth", 15.0)
+    base = params["wall"].get("baseDepth", 50.0)
     max_d = params["wall"].get("maxDepth", 85.0)
     return base + h * max(0.0, max_d - base)
+

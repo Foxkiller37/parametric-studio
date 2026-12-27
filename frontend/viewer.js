@@ -1,6 +1,6 @@
 ﻿import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { sampleHeight, sampleDepthMM } from '../core/heightmap.js';
+import { sampleHeight, sampleDepthMm } from '../core/heightmap.js?v=4';
 
 function depthToHeatmapColor(t) {
   // Простая тепловая карта: синий -> бирюзовый -> зелёный -> жёлтый -> красный
@@ -29,7 +29,7 @@ export class ParametricViewer {
     this.showDepthMap = false;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x16181d);
+    this.scene.background = new THREE.Color(0xf1f3f6);
 
     const w = container.clientWidth || 800;
     const h = container.clientHeight || 600;
@@ -152,7 +152,7 @@ export class ParametricViewer {
           : (along + H / 2) / H;
 
         const hNorm = sampleHeight(u, v, params);
-        const depth = sampleDepthMM(u, v, params);
+        const depth = sampleDepthMm(u, v, params);
         avgH += hNorm;
         shape.lineTo(along, depth);
       }
@@ -211,3 +211,6 @@ export class ParametricViewer {
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+
+
