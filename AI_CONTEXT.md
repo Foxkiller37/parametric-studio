@@ -1,34 +1,36 @@
 ﻿# AI_CONTEXT — Parametric Studio
 
 ## Стек и структура проекта
-- **Backend:** `backend/dev_server.py` (локальный сервер на `http://127.0.0.1:8000/frontend/studio.html`, endpoint `POST /api/export-dxf`).
-- **Core:** `core/heightmap.js`, `core/heightmap.py`, `core/params_schema.json`.
+- **Backend:** `backend/dev_server.py` (http://127.0.0.1:8000/frontend/studio.html, `POST /api/export-dxf`).
+- **Core:** `core/heightmap.js` и зеркальный `core/heightmap.py` (6 режимов: `waves` Поток, `dunes` Дюны, `voronoi` Аура, `noise` Органика, `fluting` Рифление, `heightmap` своя карта; параметры: `frequency`, `amplitude`, `angle`, `phase`, `warp`, `flipH`, `flipV`, `invert`).
 - **Frontend (модульный):**
-  - `frontend/studio.html` — чистая разметка (~300 строк), без встроенных стилей и JS. Обязателен `<script type="importmap">` для `three` и `three/addons/`.
-  - `frontend/studio.css` — единая оранжевая тема Formuco (`#ea580c`), левый и правый рейлы, аккордеоны.
-  - `frontend/app.js` — состояние `params`, UI, 6 режимов рельефа + загрузка своей карты высот, Flip H/V, Invert, защита от разной толщины фанеры (`bpThick !== slatThick` -> баннер `#thick-mismatch-notice` с кнопкой синхронизации).
-  - `frontend/nesting.js` — нестинг с реальными профилями ламелей, интерактивный холст раскроя (drag/rotate/zoom), всегда видимые номера деталей, отдельный лист `Задняя панель (BP)` с точными пазами, запись `params.layout`.
-  - `frontend/viewer.js` — 3D-сцена Three.js.
-- **Exports:** `exports/export_dxf.py` (использует `ezdxf`). **Важно:** `backend/dev_server.py` импортирует функцию `build_slats_dxf(params, out_path)`.
+  - `frontend/studio.html` — чистая разметка, левая/правая панели, импорт-мап для Three.js, баннер несовпадения толщины фанеры (`#thick-mismatch-notice`).
+  - `frontend/studio.css` — оранжевая тема (`#ea580c`), оформленный вьюпорт в рамке с плавающей панелью кнопок (`Взрыв-схема`, `Сброс вида`, `Скачать DXF`).
+  - `frontend/app.js` — состояние `params`, UI, синхронизация 3D и раскроя, защита от разной толщины `bpThick !== slatThick`.
+  - `frontend/nesting.js` — раскрой с реальными профилями ламелей и крюков, интерактивный холст, отдельный лист `Задняя панель (BP)` с пазами, запись `params.layout`.
+  - `frontend/viewer.js` — 3D-сцена Three.js:
+    - Вертикальные рейки по умолчанию, лицом на нас (`+Z`), крюками назад (`-Z`). Поворот для вертикальных: `rotation.order = 'YXZ'`, `rotation.z = Math.PI / 2`, `rotation.y = Math.PI / 2`.
+    - Материалы (`plywood`, `wood`, `metal`, `plastic`) и выбор цветов (`slatColor`, `bpColor`).
+    - Кнопка `Взрыв-схема` (`toggleExplode()`): отодвигает BP назад (`-Z`) и выдвигает ламели вперёд (`+Z`).
+- **Exports:** `exports/export_dxf.py` (`ezdxf`). **Важно:** `backend/dev_server.py` импортирует `build_slats_dxf(params, out_path)`.
 
 ## Станок и ограничения производства
-- **Станок:** Woodtec H2030C (6 кВт, воздух), лимит поля для нестинга **2970×2970 мм**.
+- **Станок:** Woodtec H2030C (6 кВт, воздух), лимит рабочего поля **3000×2000 мм**.
 - **ПО для УП:** Vectric Aspire / ArtCAM 2018.
-- **Единицы DXF:** обязательно прописывать `doc.header["$INSUNITS"] = 4` и `doc.header["$MEASUREMENT"] = 1` (миллиметры), иначе Aspire масштабирует в 1000 раз.
-- **Слои DXF:** `CUT` (контуры ламелей с крюками/шипами), `ENGRAVE` (номера деталей), `BACKPLATE` (контур задней панели и сквозные пазы), `SHEET` (рамка листа).
+- **Единицы DXF:** обязательно `doc.header["$INSUNITS"] = 4` и `doc.header["$MEASUREMENT"] = 1` (миллиметры).
+- **Слои DXF:** `CUT` (ламели с крюками/шипами), `ENGRAVE` (номера деталей), `BACKPLATE` (задняя панель и сквозные пазы), `SHEET` (рамка листа).
 
 ## Геометрия замков («папа–мама»)
 - Папа — выступ на тыльной кромке ламели, мама — сквозной паз в задней панели (`BP`).
-- Поддерживаются 2 режима: **`lhook` (L-Hook с носиком)** и **`tenon` (прямой шип «папа–мама»)**. (Режимы T-Hook убраны).
+- 2 режима: **`lhook` (L-Hook с носиком)** и **`tenon` (прямой шип «папа–мама»)**. (T-Hook убраны).
 - **Критичная формула:**
   - `neck = bpThick + clearance` — прорезь (шейка) под заднюю панель с учётом зазора на ЛКП.
   - Для `lhook`: общий вылет `hd = neck + lipThick`.
   - Для `tenon`: общий вылет `hd = neck`.
-  - Ширина паза в BP: `slatThick + clearance`.
-  - Длина паза в BP: `hookWidth + clearance + (lip if lhook else 0)`.
-- Настройки крюков находятся **только** в левой вкладке **«Крюки»** (`data-panel="hooks"`), без дублей во вкладках «Рейки» и правой панели.
+  - Паз в BP: ширина `slatThick + clearance`, длина `hookWidth + clearance + (lip if lhook else 0)`.
+- Настройки крюков находятся **только** в левой вкладке **«Крюки»** (`data-panel="hooks"`).
 
-## Что можно делать дальше (backlog)
-- Синхронизировать отображение крюков и пазов в 3D-сцене (`frontend/viewer.js`).
-- Добавить генерацию Dogbones для пазов и углов крюков в `exports/export_dxf.py`.
-- Проверить поворот на 90° (`rot: 90`) для ламелей с крюками в `nesting.js` и `export_dxf.py`.
+## Backlog (следующие шаги)
+- Генерация Dogbones для пазов и углов крюков в `exports/export_dxf.py`.
+- Проверка поворота на 90° (`rot: 90`) для ламелей с крюками в `nesting.js` и `export_dxf.py`.
+- Проверка и выравнивание отступов/сброса кэша модулей при новых правках (`?v=`).
