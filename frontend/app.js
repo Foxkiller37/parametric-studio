@@ -1,0 +1,351 @@
+﻿// frontend/app.js — состояние, UI, генераторы рельефа, система L-Hook, 3D-вьюпорт и экспорт DXF
+import { ParametricViewer } from './viewer.js?v=4';
+import { sampleHeight, setCustomHeightmap } from '../core/heightmap.js?v=4';
+import { createNestingController } from './nesting.js?v=2';
+
+const params = {
+  sheet: { width: 2970, height: 1500, kerf: 6.0 },
+  wall: { width: 1500, height: 900, baseDepth: 50, maxDepth: 85, backplateThickness: 21 },
+  slats: { orientation: 'horizontal', spacing: 50, thickness: 21 },
+  relief: { mode: 'waves', frequency: 2.5, amplitude: 1.0, flipH: false, flipV: false, invert: false },
+  lhook: {
+    enabled: true,
+    type: 'lhook',
+    count: 2,
+    width: 50,
+    depth: 21,
+    lip: 33,
+    lipThick: 27,
+    holeOffset: 9,
+    endSetback: 80,
+    dogbones: false,
+    clearance: 0.5
+  },
+  layout: []
+};
+
+function applyReliefTransforms(u, v) {
+  let uu = params.relief.flipH ? (1 - u) : u;
+  let vv = params.relief.flipV ? (1 - v) : v;
+  let h = sampleHeight(uu, vv, params);
+  if (params.relief.invert) h = 1 - h;
+  return Math.max(0, Math.min(1, h));
+}
+
+const viewerContainer = document.getElementById('viewport-3d');
+const viewer = new ParametricViewer(viewerContainer);
+const nesting = createNestingController(params, applyReliefTransforms);
+
+const setTxt = (id, text) => {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+};
+
+function drawReliefPreview() {
+  const c = document.getElementById('relief-preview');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  const img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    const v = 1 - y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      const val = applyReliefTransforms(u, v);
+      const idx = (y * w + x) * 4;
+      img.data[idx] = Math.round(30 + val * 204);
+      img.data[idx + 1] = Math.round(25 + val * 100);
+      img.data[idx + 2] = Math.round(20 + val * 25);
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function updateStats() {
+  const isHoriz = params.slats.orientation === 'horizontal';
+  const span = isHoriz ? (params.wall.height - 40) : (params.wall.width - 40);
+  const count = Math.max(1, Math.floor(span / Math.max(10, params.slats.spacing)) + 1);
+  const area = (params.wall.width * params.wall.height) / 1e6;
+
+  setTxt('stat-slats', count + ' шт.');
+  setTxt('stat-area', area.toFixed(2) + ' м²');
+  setTxt('stat-depth', params.wall.backplateThickness + ' + ' + params.wall.baseDepth + '–' + params.wall.maxDepth + ' мм');
+}
+
+function syncUI() {
+  params.sheet.width = Number(document.getElementById('sheetW')?.value || 2970);
+  params.sheet.height = Number(document.getElementById('sheetH')?.value || 1500);
+  params.sheet.kerf = Number(document.getElementById('sheetKerf')?.value || 6);
+  params.wall.backplateThickness = Number(document.getElementById('bpThick')?.value || 21);
+
+  params.wall.width = Number(document.getElementById('wallW')?.value || 1500);
+  params.wall.height = Number(document.getElementById('wallH')?.value || 900);
+  params.wall.baseDepth = Number(document.getElementById('baseDepth')?.value || 50);
+
+  let rawMax = Number(document.getElementById('maxDepth')?.value || 85);
+  if (rawMax < params.wall.baseDepth + 5) {
+    rawMax = params.wall.baseDepth + 5;
+    const md = document.getElementById('maxDepth');
+    if (md) md.value = rawMax;
+  }
+  params.wall.maxDepth = rawMax;
+
+  params.slats.orientation = document.getElementById('slatOrient')?.value || 'horizontal';
+  params.slats.spacing = Number(document.getElementById('slatSpacing')?.value || 50);
+  params.slats.thickness = Number(document.getElementById('slatThick')?.value || 21);
+
+  params.relief.frequency = Number(document.getElementById('reliefFreq')?.value || 2.5);
+  params.relief.amplitude = Number(document.getElementById('reliefAmp')?.value || 1.0);
+
+  // Система L-Hook / T-Hook
+  params.lhook.enabled = document.getElementById('lhookEnabled')?.checked ?? true;
+  params.lhook.count = Number(document.getElementById('hookCount')?.value || 2);
+  params.lhook.width = Number(document.getElementById('hookWidth')?.value || 50);
+  params.lhook.clearance = Number(document.getElementById('hookClearance')?.value ?? 0.5);
+  params.lhook.neck = params.wall.backplateThickness + params.lhook.clearance;
+  params.lhook.depth = params.lhook.neck + params.lhook.lipThick;
+  setTxt('v-hookClearance', params.lhook.clearance.toFixed(1) + ' мм');
+  setTxt('v-hookDepthTotal', params.lhook.depth.toFixed(1) + ' мм');
+  params.lhook.lip = Number(document.getElementById('hookLip')?.value || 33);
+  params.lhook.lipThick = Number(document.getElementById('hookLipThick')?.value || 27);
+  params.lhook.holeOffset = Number(document.getElementById('holeOffset')?.value || 9);
+  params.lhook.endSetback = Number(document.getElementById('endSetback')?.value || 80);
+  params.lhook.dogbones = document.getElementById('hookDogbones')?.checked ?? false;
+
+  // Подписи значений
+  setTxt('v-sheetArea', ((params.sheet.width * params.sheet.height) / 1e6).toFixed(2) + ' м²');
+  setTxt('v-kerf', params.sheet.kerf.toFixed(1));
+  setTxt('v-wallW', params.wall.width + ' мм');
+  setTxt('v-wallH', params.wall.height + ' мм');
+  setTxt('v-baseDepth', params.wall.baseDepth + ' мм');
+  setTxt('v-maxDepth', params.wall.maxDepth + ' мм');
+  setTxt('v-slatSpacing', params.slats.spacing + ' мм');
+  setTxt('v-reliefFreq', params.relief.frequency.toFixed(1));
+  setTxt('v-reliefAmp', params.relief.amplitude.toFixed(2));
+  setTxt('v-hookCount', params.lhook.count + ' шт.');
+  setTxt('v-hookWidth', params.lhook.width + ' мм');
+  setTxt('v-hookLip', params.lhook.lip + ' мм');
+  setTxt('v-hookLipThick', params.lhook.lipThick + ' мм');
+  setTxt('v-holeOffset', params.lhook.holeOffset + ' мм');
+  setTxt('v-endSetback', params.lhook.endSetback + ' мм');
+
+    // Проверка несовпадения толщины фанеры (задник vs рейки)
+  const tmNotice = document.getElementById('thick-mismatch-notice');
+  if (tmNotice) {
+    const mismatch = params.wall.backplateThickness !== params.slats.thickness;
+    tmNotice.style.display = mismatch ? 'block' : 'none';
+    if (mismatch) {
+      setTxt('tm-bp', params.wall.backplateThickness);
+      setTxt('tm-slat', params.slats.thickness);
+    }
+  }
+  updateStats();
+  drawReliefPreview();
+  viewer.update(params);
+  nesting.compute();
+}
+
+// Переключение левых вкладок
+document.querySelectorAll('.rail-left .rail-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.rail-left .rail-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.l-pane').forEach(p => {
+      p.style.display = (p.dataset.panel === btn.dataset.tab) ? 'flex' : 'none';
+    });
+  });
+});
+
+// Переключение правых вкладок
+document.querySelectorAll('.rail-right .rail-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.rail-right .rail-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.r-pane').forEach(p => {
+      p.style.display = (p.dataset.rpanel === btn.dataset.rtab) ? 'flex' : 'none';
+    });
+    nesting.compute();
+  });
+});
+
+// Кнопки генераторов рельефа
+document.querySelectorAll('.gen-btn[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    params.relief.mode = btn.dataset.mode;
+    document.querySelectorAll('.gen-btn[data-mode]').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
+  const bpEl = document.getElementById('bpThick');
+  const slatEl = document.getElementById('slatThick');
+  if (bpEl && slatEl) {
+    slatEl.value = bpEl.value;
+    syncUI();
+  }
+});
+
+syncUI();
+  });
+});
+
+// Кнопки выбора типа крюка (L-Hook / T-Hook, наруж. / внутр.)
+document.querySelectorAll('.hook-type-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    params.lhook.type = btn.dataset.htype;
+    document.querySelectorAll('.hook-type-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
+  const bpEl = document.getElementById('bpThick');
+  const slatEl = document.getElementById('slatThick');
+  if (bpEl && slatEl) {
+    slatEl.value = bpEl.value;
+    syncUI();
+  }
+});
+
+syncUI();
+  });
+});
+
+// Flip H / V / Invert
+document.getElementById('btn-flipH')?.addEventListener('click', (e) => {
+  params.relief.flipH = !params.relief.flipH;
+  e.currentTarget.classList.toggle('active', params.relief.flipH);
+  document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
+  const bpEl = document.getElementById('bpThick');
+  const slatEl = document.getElementById('slatThick');
+  if (bpEl && slatEl) {
+    slatEl.value = bpEl.value;
+    syncUI();
+  }
+});
+
+syncUI();
+});
+document.getElementById('btn-flipV')?.addEventListener('click', (e) => {
+  params.relief.flipV = !params.relief.flipV;
+  e.currentTarget.classList.toggle('active', params.relief.flipV);
+  document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
+  const bpEl = document.getElementById('bpThick');
+  const slatEl = document.getElementById('slatThick');
+  if (bpEl && slatEl) {
+    slatEl.value = bpEl.value;
+    syncUI();
+  }
+});
+
+syncUI();
+});
+document.getElementById('btn-invert')?.addEventListener('click', (e) => {
+  params.relief.invert = !params.relief.invert;
+  e.currentTarget.classList.toggle('active', params.relief.invert);
+  document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
+  const bpEl = document.getElementById('bpThick');
+  const slatEl = document.getElementById('slatThick');
+  if (bpEl && slatEl) {
+    slatEl.value = bpEl.value;
+    syncUI();
+  }
+});
+
+syncUI();
+});
+
+// Загрузка пользовательской карты высот
+document.getElementById('heightmapFile')?.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const tmp = document.createElement('canvas');
+    tmp.width = 256;
+    tmp.height = 256;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(img, 0, 0, 256, 256);
+    setCustomHeightmap(tctx.getImageData(0, 0, 256, 256));
+    params.relief.mode = 'heightmap';
+    document.querySelectorAll('.gen-btn[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === 'heightmap'));
+    document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
+  const bpEl = document.getElementById('bpThick');
+  const slatEl = document.getElementById('slatThick');
+  if (bpEl && slatEl) {
+    slatEl.value = bpEl.value;
+    syncUI();
+  }
+});
+
+syncUI();
+  };
+  img.src = URL.createObjectURL(file);
+});
+
+// Пресет формата листа
+document.getElementById('sheetPreset')?.addEventListener('change', (e) => {
+  const [w, h] = e.target.value.split('x').map(Number);
+  if (w && h) {
+    document.getElementById('sheetW').value = w;
+    document.getElementById('sheetH').value = h;
+    document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
+  const bpEl = document.getElementById('bpThick');
+  const slatEl = document.getElementById('slatThick');
+  if (bpEl && slatEl) {
+    slatEl.value = bpEl.value;
+    syncUI();
+  }
+});
+
+syncUI();
+  }
+});
+
+// Сброс 3D-камеры
+document.getElementById('btn-reset-view')?.addEventListener('click', () => viewer.resetCamera?.());
+
+// Экспорт DXF
+async function exportDxf() {
+  try {
+    const res = await fetch('/api/export-dxf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' — убедись, что запущен py backend/dev_server.py');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'wall_slats.dxf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert('Ошибка экспорта DXF: ' + err.message);
+  }
+}
+document.getElementById('btn-export-dxf')?.addEventListener('click', exportDxf);
+document.getElementById('btn-export-dxf-side')?.addEventListener('click', exportDxf);
+
+// Подписка на все инпуты (включая все настройки крюков)
+[
+  'sheetW', 'sheetH', 'sheetKerf', 'bpThick',
+  'wallW', 'wallH', 'baseDepth', 'maxDepth',
+  'slatOrient', 'slatSpacing', 'slatThick',
+  'reliefFreq', 'reliefAmp',
+  'lhookEnabled', 'hookCount', 'hookWidth', 'hookLip', 'hookLipThick', 'holeOffset', 'endSetback', 'hookClearance', 'hookDogbones'
+].forEach(id => {
+  const el = document.getElementById(id);
+  el?.addEventListener('input', syncUI);
+  el?.addEventListener('change', syncUI);
+});
+
+document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
+  const bpEl = document.getElementById('bpThick');
+  const slatEl = document.getElementById('slatThick');
+  if (bpEl && slatEl) {
+    slatEl.value = bpEl.value;
+    syncUI();
+  }
+});
+
+syncUI();
+
+
+
+
