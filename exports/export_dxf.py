@@ -29,7 +29,26 @@ def _apply_relief(u, v, params):
     return max(0.0, min(1.0, h))
 
 
-def _build_slat_polygon(x0, y0, length, base_d, max_d, t_norm, is_horiz, lhook, bp_thick, steps=40):
+def _add_dogbone_rect_slot(x, y, w, h, tool_d):
+    """Возвращает замкнутый контур прямоугольного паза с dogbones во всех 4 внутренних углах."""
+    r = max(1.0, float(tool_d) / 2.0)
+    d = r * 0.70710678  # r / sqrt(2)
+    return [
+        (x + d, y),
+        (x + w - d, y),
+        (x + w + d * 0.35, y - d * 0.35),
+        (x + w, y + d),
+        (x + w, y + h - d),
+        (x + w + d * 0.35, y + h + d * 0.35),
+        (x + w - d, y + h),
+        (x + d, y + h),
+        (x - d * 0.35, y + h + d * 0.35),
+        (x, y + h - d),
+        (x, y + d),
+        (x - d * 0.35, y - d * 0.35),
+    ]
+
+def _build_slat_polygon(x0, y0, length, base_d, max_d, t_norm, is_horiz, lhook, bp_thick, steps=80):
     """
     Возвращает замкнутый контур ламели (список (x, y)) в мм
     с волнистым профилем сверху и крюками L-Hook / прямыми шипами снизу.
@@ -69,8 +88,15 @@ def _build_slat_polygon(x0, y0, length, base_d, max_d, t_norm, is_horiz, lhook, 
             lx = cx - hw / 2.0
             pts.append((rx, y0))
             if is_hook:
-                # L-Hook (крюк с носиком вправо)
-                pts.append((rx, y0 - neck))
+                # L-Hook (крюк с носиком вправо + dogbone в углу шейки)
+                use_db = bool(lhook.get("dogbones", False))
+                if use_db:
+                    r_db = max(1.0, float(_current_params.get("cnc", {}).get("toolDiameter", _current_params.get("sheet", {}).get("kerf", 6.0))) / 2.0)
+                    pts.append((rx, y0 - neck + r_db * 0.5))
+                    pts.append((rx - r_db * 0.35, y0 - neck - r_db * 0.35))
+                    pts.append((rx + r_db * 0.5, y0 - neck))
+                else:
+                    pts.append((rx, y0 - neck))
                 pts.append((rx + lip, y0 - neck))
                 pts.append((rx + lip, y0 - hd))
                 pts.append((lx, y0 - hd))
@@ -160,8 +186,15 @@ def export_wall_dxf(params: dict, out_path: str | None = None) -> str:
                         sy = by + float(sl["y"])
                         sw = float(sl["w"])
                         sh = float(sl["h"])
+                        use_dogbones = bool(lhook.get("dogbones", False))
+                        tool_d = float(params.get("cnc", {}).get("toolDiameter", params.get("sheet", {}).get("kerf", 6.0)))
+                        slot_pts = (
+                            _add_dogbone_rect_slot(sx, sy, sw, sh, tool_d)
+                            if use_dogbones
+                            else [(sx, sy), (sx + sw, sy), (sx + sw, sy + sh), (sx, sy + sh)]
+                        )
                         msp.add_lwpolyline(
-                            [(sx, sy), (sx + sw, sy), (sx + sw, sy + sh), (sx, sy + sh)],
+                            slot_pts,
                             close=True,
                             dxfattribs={"layer": "BACKPLATE"}
                         )
@@ -198,5 +231,6 @@ if __name__ == "__main__":
 
 def build_slats_dxf(params: dict, out_path: str | None = None) -> str:
     return export_wall_dxf(params, out_path)
+
 
 

@@ -1,12 +1,12 @@
 ﻿// frontend/app.js — состояние, UI, генераторы рельефа, система L-Hook, 3D-вьюпорт и экспорт DXF
-import { ParametricViewer } from './viewer.js?v=7';
+import { ParametricViewer } from './viewer.js?v=18';
 import { sampleHeight, setCustomHeightmap } from '../core/heightmap.js?v=5';
 import { createNestingController } from './nesting.js?v=2';
 
 const params = {
   sheet: { width: 3000, height: 2000, kerf: 6.0 },
   wall: { width: 1500, height: 900, baseDepth: 50, maxDepth: 85, backplateThickness: 21 },
-  slats: { orientation: 'vertical', spacing: 50, thickness: 21, material: 'plywood', color: '#d9a773', bpColor: '#374151' },
+  slats: { orientation: 'vertical', spacing: 50, thickness: 21, material: 'plywood', color: '#d9a773', bpColor: '#374151', bpMaterial: 'plywood' },
   relief: { mode: 'waves', frequency: 2.5, amplitude: 1.0, angle: 25, phase: 0, warp: 0.65, flipH: false, flipV: false, invert: false },
   lhook: {
     enabled: true,
@@ -97,6 +97,7 @@ function syncUI() {
   params.slats.material = document.getElementById('slatMaterial')?.value || 'plywood';
   params.slats.color = document.getElementById('slatColor')?.value || '#d9a773';
   params.slats.bpColor = document.getElementById('bpColor')?.value || '#374151';
+  params.slats.bpMaterial = document.getElementById('bpMaterial')?.value || 'plywood';
 
   params.relief.frequency = Number(document.getElementById('reliefFreq')?.value || 2.5);
   params.relief.amplitude = Number(document.getElementById('reliefAmp')?.value || 1.0);
@@ -419,7 +420,7 @@ document.getElementById('btn-export-dxf-side')?.addEventListener('click', export
 [
   'sheetW', 'sheetH', 'sheetKerf', 'bpThick',
   'wallW', 'wallH', 'baseDepth', 'maxDepth',
-  'slatOrient', 'slatSpacing', 'slatThick', 'slatMaterial', 'slatColor', 'bpColor',
+  'slatOrient', 'slatSpacing', 'slatThick', 'slatMaterial', 'bpMaterial', 'slatColor', 'bpColor',
   'reliefFreq', 'reliefAmp', 'reliefAngle', 'reliefPhase', 'reliefWarp',
   'lhookEnabled', 'hookCount', 'hookWidth', 'hookLip', 'hookLipThick', 'holeOffset', 'endSetback', 'hookClearance', 'hookDogbones'
 ].forEach(id => {
@@ -450,6 +451,17 @@ document.getElementById('btn-explode')?.addEventListener('click', (e) => {
 });
 
 syncUI();
+
+
+
+
+
+
+
+
+
+
+
 
 
 

@@ -155,26 +155,38 @@
             
           </div>
         </details>
-      </div>
+      
 
         <details class="acc">
           <summary>Материал, текстура и цвет</summary>
           <div class="acc-body">
-            <label>
-              <span>Текстура (материал)</span>
-              <select id="slatMaterial">
-                <option value="plywood" selected>Фанера</option>
-                <option value="wood">Массив дерева</option>
-                <option value="metal">Металл</option>
-                <option value="plastic">Пластик</option>
-              </select>
-            </label>
+            <div class="grid-2">
+              <label>
+                <span>Текстура реек</span>
+                <select id="slatMaterial">
+                  <option value="plywood" selected>Фанера</option>
+                  <option value="wood">Массив дерева</option>
+                  <option value="metal">Металл</option>
+                  <option value="plastic">Пластик</option>
+                </select>
+              </label>
+              <label>
+                <span>Текстура задника</span>
+                <select id="bpMaterial">
+                  <option value="plywood" selected>Фанера</option>
+                  <option value="wood">Массив дерева</option>
+                  <option value="metal">Металл</option>
+                  <option value="plastic">Пластик</option>
+                </select>
+              </label>
+            </div>
             <div class="grid-2">
               <label><span>Цвет реек</span><input id="slatColor" type="color" value="#d9a773" style="height:32px; padding:2px;" /></label>
               <label><span>Цвет задника</span><input id="bpColor" type="color" value="#374151" style="height:32px; padding:2px;" /></label>
             </div>
           </div>
         </details>
+      </div>
 
       <!-- Вкладка: РЕЛЬЕФ -->
       <div class="l-pane" data-panel="relief" style="display:none; flex-direction:column; gap:10px;">
@@ -460,9 +472,14 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>
+
+
+
+
+
 
 
 
