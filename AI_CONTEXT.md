@@ -14,14 +14,16 @@
 ## 3. Структура модулей
 - [x] `core/params_schema.json` — единый JSON-контракт параметров проекта
 - [x] `core/heightmap.js` — чистая математика рельефа (волны, кольца, noise, turbulence, симметрия)
-- [ ] `core/heightmap.py` — порт математики рельефа на Python для бэкенда/экспорта
-- [x] `frontend/viewer.js` — 3D-сцена Three.js + оверлей Depth Map (исправлен поворот вертикальных реек)
-- [x] `frontend/studio.html` — UI с ползунками и превью Live 2D Relief (исправлен синтаксис шаблонной строки)
+- [x] `core/heightmap.py` — порт математики рельефа на Python для бэкенда/экспорта
+- [x] `frontend/viewer.js` — 3D-сцена Three.js + оверлей Depth Map
+- [x] `frontend/studio.html` — UI с ползунками, Live 2D Relief и кнопкой «Скачать DXF»
+- [x] `exports/export_dxf.py` — экспорт контуров (слой CUT) и маркировки деталей (слой ENGRAVE)
+- [x] `backend/dev_server.py` — локальный dev-сервер с эндпоинтом `POST /api/export-dxf`
 - [ ] `backend/models.py` / `views.py` — Django API для сохранения `params_json`
-- [ ] `exports/export_dxf.py` — экспорт контуров и маркировки деталей (Part Labels)
 
 ## 4. Текущая точка остановки
-- **Последний коммит:** `fix(frontend): fix slat rotation and template string syntax in studio.html`.
-- **Что сделано:** рабочий MVP фронтенда в браузере (3D-вьюпорт + 2D heightmap + Depth Map + симметрия + вертикальная/горизонтальная ориентация).
-- **Следующий шаг:** выбрать направление — (А) `exports/export_dxf.py` + `core/heightmap.py` для генерации реальных DXF-контуров реек, либо (Б) `backend/` (Django API для сохранения проектов).
+- **Последний коммит:** `feat(dxf): add Python heightmap, DXF exporter, dev server and export button`.
+- **Что сделано:** полный локальный цикл работает — 3D-вьюпорт, Live 2D Relief, генерация и скачивание DXF со слоями `CUT` и `ENGRAVE` по текущим ползункам.
+- **Запуск локально:** `py backend/dev_server.py` → `http://127.0.0.1:8000/frontend/studio.html`.
+- **Следующий шаг:** нестинг по листам 2440×1220 мм в `export_dxf.py` либо перенос в Django (модели + API).
 - **Известные проблемы / TODO:** нет.

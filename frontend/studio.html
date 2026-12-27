@@ -178,7 +178,7 @@
     <div class="hud" id="hud">Рейки: — | Размер: 1200 × 1000 мм</div>
     <div class="hud-actions">
       <button class="secondary" id="btn-depth">Depth Map</button>
-      <button class="secondary" id="btn-reset">Reset View</button>
+      <button class="secondary" id="btn-reset">Reset View</button>`r`n      <button id="btn-export-dxf">Скачать DXF</button>
     </div>
   </main>
 
@@ -246,12 +246,65 @@
     document.getElementById('btn-depth').addEventListener('click', () => {
       depthOn = !depthOn;
       viewer.setDepthMap(depthOn);
-      syncUI();
+          document.getElementById('btn-export-dxf').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-export-dxf');
+      btn.textContent = 'Генерация...';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/export-dxf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params)
+        });
+        if (!res.ok) throw new Error('Ошибка сервера: ' + res.status);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'wall_slats.dxf';
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.textContent = 'Скачать DXF';
+        btn.disabled = false;
+      }
+    });
+
+    syncUI();
     });
     document.getElementById('btn-reset').addEventListener('click', () => viewer.resetCamera());
+
+        document.getElementById('btn-export-dxf').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-export-dxf');
+      btn.textContent = 'Генерация...';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/export-dxf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params)
+        });
+        if (!res.ok) throw new Error('Ошибка сервера: ' + res.status);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'wall_slats.dxf';
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.textContent = 'Скачать DXF';
+        btn.disabled = false;
+      }
+    });
 
     syncUI();
   </script>
 </body>
 </html>
+
 
