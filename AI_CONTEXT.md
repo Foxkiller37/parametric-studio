@@ -1,35 +1,34 @@
-﻿# AI_CONTEXT — Параметрический конфигуратор стен
+﻿# AI_CONTEXT — Parametric Studio
 
-## 1. Цель проекта
-Браузерный 3D-конфигуратор реечных параметрических стен (референс: formuco.com).
-На первом этапе разворачивается как изолированный проект (песочница),
-затем интегрируется в основной Django-сайт.
+## Стек и структура проекта
+- **Backend:** `backend/dev_server.py` (локальный сервер на `http://127.0.0.1:8000/frontend/studio.html`, endpoint `POST /api/export-dxf`).
+- **Core:** `core/heightmap.js`, `core/heightmap.py`, `core/params_schema.json`.
+- **Frontend (модульный):**
+  - `frontend/studio.html` — чистая разметка (~300 строк), без встроенных стилей и JS. Обязателен `<script type="importmap">` для `three` и `three/addons/`.
+  - `frontend/studio.css` — единая оранжевая тема Formuco (`#ea580c`), левый и правый рейлы, аккордеоны.
+  - `frontend/app.js` — состояние `params`, UI, 6 режимов рельефа + загрузка своей карты высот, Flip H/V, Invert, защита от разной толщины фанеры (`bpThick !== slatThick` -> баннер `#thick-mismatch-notice` с кнопкой синхронизации).
+  - `frontend/nesting.js` — нестинг с реальными профилями ламелей, интерактивный холст раскроя (drag/rotate/zoom), всегда видимые номера деталей, отдельный лист `Задняя панель (BP)` с точными пазами, запись `params.layout`.
+  - `frontend/viewer.js` — 3D-сцена Three.js.
+- **Exports:** `exports/export_dxf.py` (использует `ezdxf`). **Важно:** `backend/dev_server.py` импортирует функцию `build_slats_dxf(params, out_path)`.
 
-## 2. Стек и ограничения
-- Backend: Django + DRF (хранение параметров в `JSONField`, генерация DXF/SVG через `ezdxf` / `svgwrite`).
-- Frontend: Three.js + OrbitControls + Canvas 2D (live heightmap & preview раскроя).
-- Хостинг: shared-хостинг Beget (учитывать ограничения по ресурсам/фоновым задачам).
-- ЧПУ-ограничения: рабочее поле станка Woodtec H2030C (безопасный предел `2970 × 2970 мм`).
+## Станок и ограничения производства
+- **Станок:** Woodtec H2030C (6 кВт, воздух), лимит поля для нестинга **2970×2970 мм**.
+- **ПО для УП:** Vectric Aspire / ArtCAM 2018.
+- **Единицы DXF:** обязательно прописывать `doc.header["$INSUNITS"] = 4` и `doc.header["$MEASUREMENT"] = 1` (миллиметры), иначе Aspire масштабирует в 1000 раз.
+- **Слои DXF:** `CUT` (контуры ламелей с крюками/шипами), `ENGRAVE` (номера деталей), `BACKPLATE` (контур задней панели и сквозные пазы), `SHEET` (рамка листа).
 
-## 3. Структура модулей
-- [x] `core/params_schema.json` — единый JSON-контракт параметров проекта
-- [x] `core/heightmap.js` — математика рельефа (waves, noise, voronoi, musgrave, fluting, heightmap) + `baseDepth = 50 мм`
-- [x] `core/heightmap.py` — порт математики рельефа на Python для бэкенда/экспорта + `baseDepth = 50 мм`
-- [x] `frontend/viewer.js` — 3D-сцена Three.js + оверлей Depth Map (синхронизирован с `sampleDepthMm`)
-- [x] `frontend/studio.html` — левый и правый рейлы, единая вкладка «Рельеф», правая панель «Раскладка / ЧПУ / Экспорт», интерактивный «Холст раскроя» с реальным профилем ламелей
-- [x] `exports/export_dxf.py` — экспорт контуров (слой CUT) и маркировки деталей (слой ENGRAVE)
-- [x] `backend/dev_server.py` — локальный dev-сервер с эндпоинтом `POST /api/export-dxf`
-- [ ] `backend/models.py` / `views.py` — Django API для сохранения `params_json`
+## Геометрия замков («папа–мама»)
+- Папа — выступ на тыльной кромке ламели, мама — сквозной паз в задней панели (`BP`).
+- Поддерживаются 2 режима: **`lhook` (L-Hook с носиком)** и **`tenon` (прямой шип «папа–мама»)**. (Режимы T-Hook убраны).
+- **Критичная формула:**
+  - `neck = bpThick + clearance` — прорезь (шейка) под заднюю панель с учётом зазора на ЛКП.
+  - Для `lhook`: общий вылет `hd = neck + lipThick`.
+  - Для `tenon`: общий вылет `hd = neck`.
+  - Ширина паза в BP: `slatThick + clearance`.
+  - Длина паза в BP: `hookWidth + clearance + (lip if lhook else 0)`.
+- Настройки крюков находятся **только** в левой вкладке **«Крюки»** (`data-panel="hooks"`), без дублей во вкладках «Рейки» и правой панели.
 
-## 4. Текущая точка остановки (подсказки)
-- **Последний коммит:** `feat(nesting): draw real slat relief profiles in nesting preview and sheet canvas`.
-- **Что сделано:**
-  - В правой панели («Раскладка / ЧПУ / Экспорт») и на большом «Холсте раскроя» вместо прямоугольников теперь отрисовываются **реальные волнистые профили** каждой ламели (с учётом `baseDepth = 50 мм`, `maxDepth` и поворота на 90°).
-  - Настроен сбор ручных сдвигов и поворотов деталей в `params.layout`.
-- **ВАЖНО про запуск (почему не работал DXF):**
-  - Обычный `python -m http.server 8000` **не умеет** отдавать DXF!
-  - Запускать только через: `py backend/dev_server.py` → `http://127.0.0.1:8000/frontend/studio.html`.
-- **Следующий шаг:**
-  1. Проверить скачивание DXF через `py backend/dev_server.py`.
-  2. Научить `exports/export_dxf.py` читать ручные координаты и повороты из `params["layout"]`.
-  3. Передать загруженную картинку карты высот (heightmap) на Python-бэкенд для экспорта в DXF.
+## Что можно делать дальше (backlog)
+- Синхронизировать отображение крюков и пазов в 3D-сцене (`frontend/viewer.js`).
+- Добавить генерацию Dogbones для пазов и углов крюков в `exports/export_dxf.py`.
+- Проверить поворот на 90° (`rot: 90`) для ламелей с крюками в `nesting.js` и `export_dxf.py`.
