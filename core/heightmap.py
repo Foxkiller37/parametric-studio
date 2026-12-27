@@ -1,139 +1,81 @@
 ﻿import math
 
-def _hash2(ix: int, iy: int) -> float:
-    n = math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123
-    return n - math.floor(n)
+def _hash2(x, y, seed=0.0):
+    s = math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123
+    return s - math.floor(s)
 
-def _hash2_pair(ix: int, iy: int):
-    return _hash2(ix, iy), _hash2(ix + 19, iy + 73)
-
-def _value_noise_2d(x: float, y: float) -> float:
-    ix = math.floor(x)
-    iy = math.floor(y)
-    fx = x - ix
-    fy = y - iy
-
+def _value_noise(x, y, seed=0.0):
+    ix, iy = math.floor(x), math.floor(y)
+    fx, fy = x - ix, y - iy
     ux = fx * fx * (3.0 - 2.0 * fx)
     uy = fy * fy * (3.0 - 2.0 * fy)
-
-    a = _hash2(ix, iy)
-    b = _hash2(ix + 1, iy)
-    c = _hash2(ix, iy + 1)
-    d = _hash2(ix + 1, iy + 1)
-
+    a = _hash2(ix, iy, seed)
+    b = _hash2(ix + 1, iy, seed)
+    c = _hash2(ix, iy + 1, seed)
+    d = _hash2(ix + 1, iy + 1, seed)
     return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
 
-def _fbm(x: float, y: float, octaves: int = 2) -> float:
-    value = 0.0
-    amp = 0.5
-    freq = 1.0
-    norm = 0.0
-    for _ in range(max(1, octaves)):
-        value += amp * (_value_noise_2d(x * freq, y * freq) * 2.0 - 1.0)
+def _fbm(x, y, seed=0.0, octaves=3):
+    val, amp, freq, norm = 0.0, 0.5, 1.0, 0.0
+    for i in range(octaves):
+        val += amp * _value_noise(x * freq, y * freq, seed + i * 17.0)
         norm += amp
         amp *= 0.5
-        freq *= 2.0
-    return value / norm
+        freq *= 2.02
+    return val / norm
 
-def _voronoi(x: float, y: float) -> float:
-    ix = math.floor(x)
-    iy = math.floor(y)
-    fx = x - ix
-    fy = y - iy
-    min_dist = 8.0
-    for oy in (-1, 0, 1):
-        for ox in (-1, 0, 1):
-            rx, ry = _hash2_pair(ix + ox, iy + oy)
-            d = math.hypot(ox + rx - fx, oy + ry - fy)
-            if d < min_dist:
-                min_dist = d
-    return max(0.0, min(1.0, 1.0 - min_dist))
+def _rotate_uv(u, v, angle_deg):
+    rad = math.radians(angle_deg)
+    ca, sa = math.cos(rad), math.sin(rad)
+    du, dv = u - 0.5, v - 0.5
+    return du * ca - dv * sa + 0.5, du * sa + dv * ca + 0.5
 
-def _musgrave(x: float, y: float, octaves: int = 3) -> float:
-    total = 0.0
-    amp = 0.6
-    freq = 1.0
-    norm = 0.0
-    for _ in range(max(1, octaves)):
-        n = 1.0 - abs(_value_noise_2d(x * freq, y * freq) * 2.0 - 1.0)
-        total += (n * n) * amp
-        norm += amp
-        freq *= 2.05
-        amp *= 0.5
-    h = total / max(0.0001, norm)
-    levels = 6.0
-    terraced = math.floor(h * levels) / levels
-    return h * 0.55 + terraced * 0.45
+def sample_height(u, v, params):
+    r = params.get("relief", {})
+    mode = r.get("mode", "waves")
+    freq = max(0.2, float(r.get("frequency", 2.5)))
+    amp = max(0.05, float(r.get("amplitude", 1.0)))
+    angle = float(r.get("angle", 25.0))
+    phase = float(r.get("phase", 0.0))
+    warp = float(r.get("warp", 0.65))
 
-def _fluting(x: float, freq: float) -> float:
-    frac = (x * freq) % 1.0
-    centered = frac * 2.0 - 1.0
-    return math.sqrt(max(0.0, 1.0 - centered * centered))
+    ru, rv = _rotate_uv(u, v, angle)
+    val = 0.5
 
-def _apply_wave_profile(phase: float, profile: str) -> float:
-    s = math.sin(phase)
-    if profile == "triangle":
-        return (2.0 / math.pi) * math.asin(max(-1.0, min(1.0, s)))
-    return s
+    if mode == "waves":
+        bend = math.sin(rv * math.pi * 1.4 + phase) * warp * 0.85
+        w1 = math.sin((ru + bend) * math.pi * freq + phase)
+        w2 = math.sin((rv * 0.85 - ru * 0.35) * math.pi * (freq * 0.6) - phase * 0.5) * 0.35
+        val = 0.5 + (w1 + w2) * 0.38
+    elif mode == "dunes":
+        n = _fbm(ru * freq * 0.9, rv * freq * 0.9, phase * 2.0, 3)
+        ridge = math.sin((ru * freq + n * warp * 2.2) * math.pi + phase)
+        val = 0.5 + ridge * 0.45
+    elif mode == "voronoi":
+        sx, sy = ru * freq * 1.4, rv * freq * 1.4
+        ix, iy = math.floor(sx), math.floor(sy)
+        min_d, second_d = 99.0, 99.0
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                cx = ix + dx + 0.15 + 0.7 * _hash2(ix + dx, iy + dy, phase)
+                cy = iy + dy + 0.15 + 0.7 * _hash2(ix + dx + 31, iy + dy + 17, phase)
+                d_man = abs(sx - cx) + abs(sy - cy)
+                d_euc = math.hypot(sx - cx, sy - cy)
+                d = d_man * warp + d_euc * (1.0 - warp * 0.5)
+                if d < min_d:
+                    second_d = min_d
+                    min_d = d
+                elif d < second_d:
+                    second_d = d
+        edge = min(1.0, (second_d - min_d) * 1.4)
+        val = 1.0 - edge
+    elif mode == "noise":
+        wx = _fbm(ru * freq, rv * freq, phase, 3)
+        wy = _fbm(ru * freq + 4.2, rv * freq + 1.7, phase + 5.0, 3)
+        n = _fbm(ru * freq + (wx - 0.5) * warp * 2.5, rv * freq + (wy - 0.5) * warp * 2.5, phase + 11.0, 4)
+        val = max(0.0, min(1.0, (n - 0.2) * 1.6))
+    elif mode == "fluting":
+        w = math.sin((ru * freq * 2.0 + math.sin(rv * math.pi) * warp * 0.5) * math.pi + phase)
+        val = 0.5 + (abs(w) ** 0.75) * (1.0 if w >= 0 else -1.0) * 0.45
 
-def apply_mirror(u: float, v: float, mirror_mode: str):
-    if mirror_mode in ("x", "quad"):
-        u = u * 2.0 if u <= 0.5 else (1.0 - u) * 2.0
-    if mirror_mode in ("y", "quad"):
-        v = v * 2.0 if v <= 0.5 else (1.0 - v) * 2.0
-    return u, v
-
-def sample_height(u: float, v: float, params: dict) -> float:
-    relief = params["relief"]
-    mirror_mode = params.get("slats", {}).get("mirrorMode", "none")
-    mu, mv = apply_mirror(u, v, mirror_mode)
-
-    dx = mu - relief.get("centerX", 0.5)
-    dy = mv - relief.get("centerY", 0.5)
-
-    rad = math.radians(relief.get("angle", 0.0))
-    cos_a = math.cos(rad)
-    sin_a = math.sin(rad)
-    rx = dx * cos_a - dy * sin_a
-    ry = dx * sin_a + dy * cos_a
-
-    distort = 0.0
-    turb = relief.get("turbulence", {})
-    if turb and turb.get("amount", 0.0) > 0.0:
-        distort = _fbm(
-            rx * turb.get("scale", 2.0),
-            ry * turb.get("scale", 2.0),
-            int(turb.get("octaves", 2)),
-        ) * turb["amount"]
-
-    freq = relief.get("frequency", 2.5)
-    r_type = relief.get("type", "waves")
-
-    if r_type == "noise":
-        octaves = int(turb.get("octaves", 3)) if turb else 3
-        h = _fbm((rx + distort) * freq, (ry + distort) * freq, octaves) * 0.5 + 0.5
-    elif r_type == "voronoi":
-        h = _voronoi((rx + distort) * freq * 1.6, (ry + distort) * freq * 1.6)
-    elif r_type == "musgrave":
-        octaves = int(turb.get("octaves", 3)) if turb else 3
-        h = _musgrave((rx + distort) * freq * 1.1, (ry + distort) * freq * 1.1, octaves)
-    elif r_type == "fluting":
-        h = _fluting(rx + distort, freq * 2.0)
-    else:
-        if relief.get("waveStyle", "rings") == "rings":
-            dist = math.hypot(rx, ry)
-            phase = (dist + distort) * freq * math.pi * 2.0
-        else:
-            phase = (rx + distort) * freq * math.pi * 2.0
-        h = _apply_wave_profile(phase, relief.get("waveProfile", "sine")) * 0.5 + 0.5
-
-    amp = relief.get("amplitude", 1.0)
-    h = 0.5 + (h - 0.5) * amp
-    return max(0.0, min(1.0, h))
-
-def sample_depth_mm(u: float, v: float, params: dict) -> float:
-    h = sample_height(u, v, params)
-    base = params["wall"].get("baseDepth", 50.0)
-    max_d = params["wall"].get("maxDepth", 85.0)
-    return base + h * max(0.0, max_d - base)
-
+    return max(0.0, min(1.0, 0.5 + (val - 0.5) * amp))

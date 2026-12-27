@@ -1,13 +1,13 @@
 ﻿// frontend/app.js — состояние, UI, генераторы рельефа, система L-Hook, 3D-вьюпорт и экспорт DXF
-import { ParametricViewer } from './viewer.js?v=5';
-import { sampleHeight, setCustomHeightmap } from '../core/heightmap.js?v=4';
+import { ParametricViewer } from './viewer.js?v=7';
+import { sampleHeight, setCustomHeightmap } from '../core/heightmap.js?v=5';
 import { createNestingController } from './nesting.js?v=2';
 
 const params = {
   sheet: { width: 3000, height: 2000, kerf: 6.0 },
   wall: { width: 1500, height: 900, baseDepth: 50, maxDepth: 85, backplateThickness: 21 },
-  slats: { orientation: 'horizontal', spacing: 50, thickness: 21 },
-  relief: { mode: 'waves', frequency: 2.5, amplitude: 1.0, flipH: false, flipV: false, invert: false },
+  slats: { orientation: 'vertical', spacing: 50, thickness: 21, material: 'plywood', color: '#d9a773', bpColor: '#374151' },
+  relief: { mode: 'waves', frequency: 2.5, amplitude: 1.0, angle: 25, phase: 0, warp: 0.65, flipH: false, flipV: false, invert: false },
   lhook: {
     enabled: true,
     type: 'lhook',
@@ -94,9 +94,15 @@ function syncUI() {
   params.slats.orientation = document.getElementById('slatOrient')?.value || 'horizontal';
   params.slats.spacing = Number(document.getElementById('slatSpacing')?.value || 50);
   params.slats.thickness = Number(document.getElementById('slatThick')?.value || 21);
+  params.slats.material = document.getElementById('slatMaterial')?.value || 'plywood';
+  params.slats.color = document.getElementById('slatColor')?.value || '#d9a773';
+  params.slats.bpColor = document.getElementById('bpColor')?.value || '#374151';
 
   params.relief.frequency = Number(document.getElementById('reliefFreq')?.value || 2.5);
   params.relief.amplitude = Number(document.getElementById('reliefAmp')?.value || 1.0);
+  params.relief.angle = Number(document.getElementById('reliefAngle')?.value ?? 25);
+  params.relief.phase = Number(document.getElementById('reliefPhase')?.value ?? 0);
+  params.relief.warp = Number(document.getElementById('reliefWarp')?.value ?? 0.65);
 
   // Система L-Hook / T-Hook
   params.lhook.enabled = document.getElementById('lhookEnabled')?.checked ?? true;
@@ -123,6 +129,9 @@ function syncUI() {
   setTxt('v-slatSpacing', params.slats.spacing + ' мм');
   setTxt('v-reliefFreq', params.relief.frequency.toFixed(1));
   setTxt('v-reliefAmp', params.relief.amplitude.toFixed(2));
+  setTxt('v-reliefAngle', params.relief.angle + '°');
+  setTxt('v-reliefPhase', params.relief.phase.toFixed(1));
+  setTxt('v-reliefWarp', params.relief.warp.toFixed(2));
   setTxt('v-hookCount', params.lhook.count + ' шт.');
   setTxt('v-hookWidth', params.lhook.width + ' мм');
   setTxt('v-hookLip', params.lhook.lip + ' мм');
@@ -177,8 +186,20 @@ document.querySelectorAll('.gen-btn[data-mode]').forEach(btn => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    syncUI();
+    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
+});
+
+syncUI();
   }
+});
+
+document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
 });
 
 syncUI();
@@ -195,8 +216,20 @@ document.querySelectorAll('.hook-type-btn').forEach(btn => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    syncUI();
+    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
+});
+
+syncUI();
   }
+});
+
+document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
 });
 
 syncUI();
@@ -212,8 +245,20 @@ document.getElementById('btn-flipH')?.addEventListener('click', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    syncUI();
+    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
+});
+
+syncUI();
   }
+});
+
+document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
 });
 
 syncUI();
@@ -226,8 +271,20 @@ document.getElementById('btn-flipV')?.addEventListener('click', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    syncUI();
+    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
+});
+
+syncUI();
   }
+});
+
+document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
 });
 
 syncUI();
@@ -240,8 +297,20 @@ document.getElementById('btn-invert')?.addEventListener('click', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    syncUI();
+    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
+});
+
+syncUI();
   }
+});
+
+document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
 });
 
 syncUI();
@@ -266,8 +335,20 @@ document.getElementById('heightmapFile')?.addEventListener('change', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    syncUI();
+    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
+});
+
+syncUI();
   }
+});
+
+document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
 });
 
 syncUI();
@@ -286,8 +367,20 @@ document.getElementById('sheetPreset')?.addEventListener('change', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    syncUI();
+    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
+});
+
+syncUI();
   }
+});
+
+document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
 });
 
 syncUI();
@@ -326,8 +419,8 @@ document.getElementById('btn-export-dxf-side')?.addEventListener('click', export
 [
   'sheetW', 'sheetH', 'sheetKerf', 'bpThick',
   'wallW', 'wallH', 'baseDepth', 'maxDepth',
-  'slatOrient', 'slatSpacing', 'slatThick',
-  'reliefFreq', 'reliefAmp',
+  'slatOrient', 'slatSpacing', 'slatThick', 'slatMaterial', 'slatColor', 'bpColor',
+  'reliefFreq', 'reliefAmp', 'reliefAngle', 'reliefPhase', 'reliefWarp',
   'lhookEnabled', 'hookCount', 'hookWidth', 'hookLip', 'hookLipThick', 'holeOffset', 'endSetback', 'hookClearance', 'hookDogbones'
 ].forEach(id => {
   const el = document.getElementById(id);
@@ -340,11 +433,26 @@ document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    syncUI();
-  }
+    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
 });
 
 syncUI();
+  }
+});
+
+document.getElementById('btn-explode')?.addEventListener('click', (e) => {
+  const on = viewer.toggleExplode?.();
+  e.currentTarget.classList.toggle('active', Boolean(on));
+  viewer.update(params);
+});
+
+syncUI();
+
+
+
 
 
 

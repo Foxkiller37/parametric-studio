@@ -136,8 +136,8 @@
             <label>
               <span>Ориентация</span>
               <select id="slatOrient">
-                <option value="horizontal" selected>Горизонтальные</option>
-                <option value="vertical">Вертикальные</option>
+                <option value="horizontal">Горизонтальные</option>
+                <option value="vertical" selected>Вертикальные</option>
               </select>
             </label>
             <label>
@@ -156,6 +156,25 @@
           </div>
         </details>
       </div>
+
+        <details class="acc">
+          <summary>Материал, текстура и цвет</summary>
+          <div class="acc-body">
+            <label>
+              <span>Текстура (материал)</span>
+              <select id="slatMaterial">
+                <option value="plywood" selected>Фанера</option>
+                <option value="wood">Массив дерева</option>
+                <option value="metal">Металл</option>
+                <option value="plastic">Пластик</option>
+              </select>
+            </label>
+            <div class="grid-2">
+              <label><span>Цвет реек</span><input id="slatColor" type="color" value="#d9a773" style="height:32px; padding:2px;" /></label>
+              <label><span>Цвет задника</span><input id="bpColor" type="color" value="#374151" style="height:32px; padding:2px;" /></label>
+            </div>
+          </div>
+        </details>
 
       <!-- Вкладка: РЕЛЬЕФ -->
       <div class="l-pane" data-panel="relief" style="display:none; flex-direction:column; gap:10px;">
@@ -180,10 +199,10 @@
           <summary>Движок текстур</summary>
           <div class="acc-body">
             <div class="gen-grid">
-              <button type="button" class="gen-btn active" data-mode="waves">Волна</button>
-              <button type="button" class="gen-btn" data-mode="noise">Шум</button>
-              <button type="button" class="gen-btn" data-mode="voronoi">Вороной</button>
-              <button type="button" class="gen-btn" data-mode="musgrave">Musgrave</button>
+              <button type="button" class="gen-btn active" data-mode="waves">Поток</button>
+              <button type="button" class="gen-btn" data-mode="dunes">Дюны</button>
+              <button type="button" class="gen-btn" data-mode="voronoi">Аура</button>
+              <button type="button" class="gen-btn" data-mode="noise">Органика</button>
               <button type="button" class="gen-btn" data-mode="fluting">Рифление</button>
               <button type="button" class="gen-btn" data-mode="heightmap">Карта</button>
             </div>
@@ -194,6 +213,18 @@
             <label>
               <span class="row"><span>Амплитуда</span><span class="val" id="v-reliefAmp">1.00</span></span>
               <input id="reliefAmp" type="range" min="0.1" max="1.5" step="0.05" value="1.0" />
+            </label>
+            <label>
+              <span class="row"><span>Угол / Поворот</span><span class="val" id="v-reliefAngle">25°</span></span>
+              <input id="reliefAngle" type="range" min="-90" max="90" step="1" value="25" />
+            </label>
+            <label>
+              <span class="row"><span>Смещение / Seed</span><span class="val" id="v-reliefPhase">0.0</span></span>
+              <input id="reliefPhase" type="range" min="0" max="12" step="0.1" value="0" />
+            </label>
+            <label>
+              <span class="row"><span>Искажение / Грани</span><span class="val" id="v-reliefWarp">0.65</span></span>
+              <input id="reliefWarp" type="range" min="0" max="1.5" step="0.05" value="0.65" />
             </label>
           </div>
         </details>
@@ -274,6 +305,7 @@
       <div id="viewport-3d"></div>
 
       <div class="vp-actions">
+        <button type="button" class="btn" id="btn-explode">Взрыв-схема</button>
         <button type="button" class="btn" id="btn-reset-view">Сброс вида</button>
         <button type="button" class="btn btn-primary" id="btn-export-dxf">Скачать DXF</button>
       </div>
@@ -428,9 +460,13 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
+
+
+
+
 
 
 

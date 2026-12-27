@@ -1,7 +1,7 @@
 ﻿// frontend/viewer.js — 3D-сцена Three.js с ламелями, крюками L-Hook / шипами «папа–мама» и пазами в BP
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { sampleHeight } from '../core/heightmap.js?v=4';
+import { sampleHeight } from '../core/heightmap.js?v=5';
 
 export class ParametricViewer {
   constructor(container) {
@@ -36,6 +36,7 @@ export class ParametricViewer {
     this.scene.add(backDir);
 
     this.root = new THREE.Group();
+    this.exploded = false;
     this.scene.add(this.root);
 
     // Материалы
@@ -63,6 +64,11 @@ export class ParametricViewer {
     this.controls.update();
   }
 
+  toggleExplode() {
+    this.exploded = !this.exploded;
+    return this.exploded;
+  }
+
   clearGroup() {
     while (this.root.children.length > 0) {
       const obj = this.root.children.pop();
@@ -72,6 +78,26 @@ export class ParametricViewer {
 
   update(params) {
     this.clearGroup();
+    // Применяем выбранный материал и цвета
+    const matType = params.slats?.material || 'plywood';
+    const slatCol = params.slats?.color || '#d9a773';
+    const bpCol = params.slats?.bpColor || '#374151';
+    this.slatMat.color.set(slatCol);
+    this.bpMat.color.set(bpCol);
+    if (matType === 'metal') {
+      this.slatMat.metalness = 0.85;
+      this.slatMat.roughness = 0.28;
+    } else if (matType === 'plastic') {
+      this.slatMat.metalness = 0.05;
+      this.slatMat.roughness = 0.35;
+    } else if (matType === 'wood') {
+      this.slatMat.metalness = 0.02;
+      this.slatMat.roughness = 0.58;
+    } else {
+      // Фанера
+      this.slatMat.metalness = 0.03;
+      this.slatMat.roughness = 0.72;
+    }
 
     const wallW = Number(params.wall?.width || 1500);
     const wallH = Number(params.wall?.height || 900);
@@ -102,7 +128,8 @@ export class ParametricViewer {
     // 1. Задняя панель (BP) — лицевая грань на Z = 0, тыльная на Z = -bpThick
     const bpGeo = new THREE.BoxGeometry(wallW, wallH, bpThick);
     const bpMesh = new THREE.Mesh(bpGeo, this.bpMat);
-    bpMesh.position.set(0, 0, -bpThick / 2);
+    const bpZ = this.exploded ? -bpThick / 2 - 260 : -bpThick / 2;
+    bpMesh.position.set(0, 0, bpZ);
     this.root.add(bpMesh);
 
     const relief = params.relief || {};
@@ -169,11 +196,15 @@ export class ParametricViewer {
       if (isHoriz) {
         // Shape (X=длина, Y=вылет вперёд, Z=толщина) -> поворачиваем +90° вокруг X
         mesh.rotation.x = Math.PI / 2;
-        mesh.position.set(0, posAlongSpan, 0);
+        const slatZ = this.exploded ? (180 + Math.abs(tNorm - 0.5) * 90) : 0;
+        mesh.position.set(0, posAlongSpan, slatZ);
       } else {
-        mesh.rotation.x = Math.PI / 2;
+        // Вертикальные рейки: длина вдоль Y, рельеф лицом на нас (+Z), крюки назад (-Z)
+        mesh.rotation.order = 'YXZ';
         mesh.rotation.z = Math.PI / 2;
-        mesh.position.set(posAlongSpan, 0, 0);
+        mesh.rotation.y = Math.PI / 2;
+        const slatZ = this.exploded ? (180 + Math.abs(tNorm - 0.5) * 90) : 0;
+        mesh.position.set(posAlongSpan, 0, slatZ);
       }
       this.root.add(mesh);
 
@@ -189,9 +220,9 @@ export class ParametricViewer {
           );
           const sMesh = new THREE.Mesh(sGeo, this.slotMat);
           if (isHoriz) {
-            sMesh.position.set(localCenter, posAlongSpan + holeOffset, -bpThick / 2);
+            sMesh.position.set(localCenter, posAlongSpan + holeOffset, bpZ);
           } else {
-            sMesh.position.set(posAlongSpan + holeOffset, localCenter, -bpThick / 2);
+            sMesh.position.set(posAlongSpan + holeOffset, localCenter, bpZ);
           }
           this.root.add(sMesh);
         }
@@ -205,3 +236,6 @@ export class ParametricViewer {
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+
+
