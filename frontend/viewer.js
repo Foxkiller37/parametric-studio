@@ -1,4 +1,5 @@
-﻿// frontend/viewer.js — 3D-сцена Three.js с ламелями, текстурами, сглаживанием, крюками L-Hook/tenon, пазами в BP и взрыв-схемой
+﻿import { buildShelvesGeometry } from '../core/shelves.js?v=2';
+// frontend/viewer.js — 3D-сцена Three.js с ламелями, текстурами, сглаживанием, крюками L-Hook/tenon, пазами в BP и взрыв-схемой
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { sampleHeight } from '../core/heightmap.js?v=5';
@@ -132,7 +133,14 @@ export class ParametricViewer {
     return this.exploded;
   }
 
-  clearGroup() {
+    clearGroup() {
+    if (this.group) {
+      this.scene.remove(this.group);
+      this.group.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+      });
+      this.group = null;
+    }
     while (this.root.children.length > 0) {
       const obj = this.root.children.pop();
       if (obj.geometry) obj.geometry.dispose();
@@ -140,6 +148,7 @@ export class ParametricViewer {
   }
 
   update(params) {
+    if (params?.mode === 'shelves') { this.renderShelves(params); return; }
     this.clearGroup();
 
     // Применяем выбранный материал и цвета
@@ -315,7 +324,210 @@ export class ParametricViewer {
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   }
+
+  renderShelves(params) {
+    if (this.clearGroup) this.clearGroup();
+    this.group = new THREE.Group();
+
+    const data = buildShelvesGeometry(params);
+    const scale = 1;
+    const mat = this.slatMat || new THREE.MeshStandardMaterial({ color: 0xd9a773, roughness: 0.65 });
+    const totalLen = data.length;
+
+    const bpThick = Number(params.slats?.bpThick || 18);
+    const bpEnabled = params.slats?.backplate !== false;
+    const lh = params.lhook || {};
+    const hookOn = Boolean(lh.enabled);
+    const isHook = (lh.type || 'lhook') === 'lhook';
+    const hkCount = Math.max(1, Number(lh.count || 2));
+    const hw = Math.max(15, Number(lh.width || 50));
+    const clr = Number(lh.clearance ?? 0.5);
+    const lip = Math.max(6, Number(lh.lip || 33));
+    const lipThick = Math.max(6, Number(lh.lipThick || 27));
+    const neck = bpThick + clr;
+    const slatThick = Number(params.shelves?.thick || 18);
+    const slotLen = hw + clr + (isHook ? lip * 1.15 : 0);
+    const slotThick = slatThick + clr;
+
+    const slatZ = this.exploded ? 220 : 0;
+    const bpZ = this.exploded ? -bpThick - 260 : -bpThick;
+
+    const bpHoles = [];
+
+    // 1. Предпроход: находим самую узкую часть волны и адаптируем ВСЕ крюки одинаково
+    const edgeMarginY = 10;
+    const edgeMarginX = 10;
+    const minGapY = 18;
+    const minSpanY = data.slices.length
+      ? Math.min(...data.slices.map((s) => s.yTop - s.yBot))
+      : 0;
+    const globalAvailY = Math.max(0, minSpanY - edgeMarginY * 2);
+    const useHook = isHook && globalAvailY >= 52;
+    const globalSlotLen = Math.min(slotLen, Math.max(24, globalAvailY));
+    const globalLip = useHook ? Math.min(lip, globalSlotLen * 0.35) : 0;
+    const globalHw = Math.max(16, Math.min(hw, globalSlotLen - clr - (useHook ? globalLip * 1.1 : 0)));
+    const maxGlobalFit = Math.floor((globalAvailY + minGapY) / (globalSlotLen + minGapY));
+    const globalCount = globalAvailY >= 24 ? Math.max(1, Math.min(hkCount, maxGlobalFit)) : 0;
+
+    for (const sl of data.slices) {
+      const shape = new THREE.Shape();
+      const d = sl.depth;
+      const yTop = sl.yTop;
+      const yShelf = sl.yShelf;
+      const yBot = sl.yBot;
+      const rEdge = Math.min(28, d * 0.14);
+      const spanY = yTop - yBot;
+      const sliceX = sl.x - totalLen / 2;
+
+      shape.moveTo(0, yBot);
+
+      const slotCenterX = sliceX - sl.thick / 2;
+      const safeX = true; // т.к. задняя панель сама гарантирует отступ >= 10 мм за крайними ламелями
+
+      if (hookOn && safeX && globalCount > 0) {
+        const hookYs = [];
+        const minCenter = yBot + edgeMarginY + globalSlotLen / 2;
+        const maxCenter = yTop - edgeMarginY - globalSlotLen / 2;
+        for (let k = 0; k < globalCount; k++) {
+          const frac = globalCount > 1 ? k / (globalCount - 1) : 0.5;
+          hookYs.push(minCenter + (maxCenter - minCenter) * frac);
+        }
+        hookYs.sort((a, b) => a - b);
+
+        for (const hy of hookYs) {
+          // Крюк застёгивается строго ВНИЗ: верх паза совпадает с верхом крюка (y1),
+          // а внизу под ним есть место ровно под зацеп (globalLip)
+          const slotTop = hy + globalSlotLen / 2;
+          const slotBot = hy - globalSlotLen / 2;
+          const y1 = slotTop - clr;
+          const y0 = y1 - globalHw;
+
+          if (y1 - y0 > 10) {
+            if (useHook) {
+              shape.lineTo(0, y0);
+              shape.lineTo(-neck, y0);
+              shape.lineTo(-neck, y0 - globalLip);
+              shape.lineTo(-(neck + lipThick), y0 - globalLip);
+              shape.lineTo(-(neck + lipThick), y1);
+              shape.lineTo(0, y1);
+            } else {
+              shape.lineTo(0, y0);
+              shape.lineTo(-neck, y0);
+              shape.lineTo(-neck, y1);
+              shape.lineTo(0, y1);
+            }
+            bpHoles.push({
+              x: slotCenterX,
+              yCenter: (slotTop + slotBot) / 2,
+              w: slotThick,
+              h: globalSlotLen
+            });
+          }
+        }
+      }
+
+      shape.lineTo(0, yTop);
+      if (yTop - yShelf > 15) {
+        shape.quadraticCurveTo(d * 0.12, yShelf, d * 0.25, yShelf);
+      } else {
+        shape.lineTo(d * 0.25, yShelf);
+      }
+      shape.lineTo(d - rEdge, yShelf);
+      shape.quadraticCurveTo(d, yShelf, d, yShelf - rEdge);
+      shape.quadraticCurveTo(d * 0.65, yBot * 0.72 + yShelf * 0.28, 0, yBot);
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: sl.thick,
+        bevelEnabled: true,
+        bevelThickness: 1.5,
+        bevelSize: 1.2,
+        bevelSegments: 2,
+      });
+      geo.rotateY(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(sliceX * scale, 0, slatZ * scale);
+      mesh.scale.set(scale, scale, scale);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+
+    // Фигурная задняя панель по плавной волне со сквозными пазами (+10 мм поля за крайними ламелями)
+    if (bpEnabled && data.slices.length > 2) {
+      const padX = 10;
+      const firstS = data.slices[0];
+      const lastS = data.slices[data.slices.length - 1];
+      const bpMinX = (firstS.x - totalLen / 2) - firstS.thick - padX;
+      const bpMaxX = (lastS.x - totalLen / 2) + padX;
+
+      const bpShape = new THREE.Shape();
+      const topPts = [
+        new THREE.Vector2(bpMinX, firstS.yTop),
+        ...data.slices.map((s) => new THREE.Vector2(s.x - totalLen / 2, s.yTop)),
+        new THREE.Vector2(bpMaxX, lastS.yTop),
+      ];
+      const botPts = [
+        new THREE.Vector2(bpMaxX, lastS.yBot),
+        ...[...data.slices].reverse().map((s) => new THREE.Vector2(s.x - totalLen / 2, s.yBot)),
+        new THREE.Vector2(bpMinX, firstS.yBot),
+      ];
+
+      bpShape.moveTo(botPts[botPts.length - 1].x, botPts[botPts.length - 1].y);
+      bpShape.lineTo(topPts[0].x, topPts[0].y);
+      bpShape.splineThru(topPts.slice(1));
+      bpShape.lineTo(botPts[0].x, botPts[0].y);
+      bpShape.splineThru(botPts.slice(1));
+      bpShape.closePath();
+
+      for (const h of bpHoles) {
+        const hole = new THREE.Path();
+        const x0 = h.x - h.w / 2;
+        const x1 = h.x + h.w / 2;
+        const y0 = h.yCenter - h.h / 2;
+        const y1 = h.yCenter + h.h / 2;
+        hole.moveTo(x0, y0);
+        hole.lineTo(x1, y0);
+        hole.lineTo(x1, y1);
+        hole.lineTo(x0, y1);
+        hole.closePath();
+        bpShape.holes.push(hole);
+      }
+
+      const bpGeo = new THREE.ExtrudeGeometry(bpShape, {
+        depth: bpThick,
+        bevelEnabled: false,
+        curveSegments: 24,
+      });
+      const bpMesh = new THREE.Mesh(bpGeo, this.bpMat || mat);
+      bpMesh.position.set(0, 0, bpZ * scale);
+      bpMesh.castShadow = true;
+      bpMesh.receiveShadow = true;
+      this.group.add(bpMesh);
+    }
+
+    this.scene.add(this.group);
+  }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
