@@ -1,9 +1,12 @@
-﻿// frontend/app.js — состояние, UI, генераторы рельефа, система L-Hook, 3D-вьюпорт и экспорт DXF
-import { ParametricViewer } from './viewer.js?v=18';
+﻿import { buildShelvesGeometry } from '../core/shelves.js?v=3';
+// frontend/app.js — состояние, UI, генераторы рельефа, система L-Hook, 3D-вьюпорт и экспорт DXF
+import { ParametricViewer } from './viewer.js?v=39';
 import { sampleHeight, setCustomHeightmap } from '../core/heightmap.js?v=5';
-import { createNestingController } from './nesting.js?v=2';
+import { createNestingController } from './nesting.js?v=48';
 
 const params = {
+  mode: 'wall',
+  shelves: { preset: 'console_drop', width: 1200, height: 1800, depth: 300, rows: 5, cols: 4, thick: 18, waveAmp: 45 },
   sheet: { width: 3000, height: 2000, kerf: 6.0 },
   wall: { width: 1500, height: 900, baseDepth: 50, maxDepth: 85, backplateThickness: 21 },
   slats: { orientation: 'vertical', spacing: 50, thickness: 21, material: 'plywood', color: '#d9a773', bpColor: '#374151', bpMaterial: 'plywood' },
@@ -118,7 +121,7 @@ function syncUI() {
   params.lhook.lipThick = Number(document.getElementById('hookLipThick')?.value || 27);
   params.lhook.holeOffset = Number(document.getElementById('holeOffset')?.value || 9);
   params.lhook.endSetback = Number(document.getElementById('endSetback')?.value || 80);
-  params.lhook.dogbones = document.getElementById('hookDogbones')?.checked ?? false;
+  params.lhook.dogbones = document.getElementById('layerDogbone')?.checked ?? false;
 
   // Подписи значений
   setTxt('v-sheetArea', ((params.sheet.width * params.sheet.height) / 1e6).toFixed(2) + ' м²');
@@ -187,20 +190,9 @@ document.querySelectorAll('.gen-btn[data-mode]').forEach(btn => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
-});
 
 syncUI();
   }
-});
-
-document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
 });
 
 syncUI();
@@ -217,20 +209,9 @@ document.querySelectorAll('.hook-type-btn').forEach(btn => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
-});
 
 syncUI();
   }
-});
-
-document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
 });
 
 syncUI();
@@ -246,20 +227,9 @@ document.getElementById('btn-flipH')?.addEventListener('click', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
-});
 
 syncUI();
   }
-});
-
-document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
 });
 
 syncUI();
@@ -272,20 +242,9 @@ document.getElementById('btn-flipV')?.addEventListener('click', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
-});
 
 syncUI();
   }
-});
-
-document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
 });
 
 syncUI();
@@ -298,20 +257,9 @@ document.getElementById('btn-invert')?.addEventListener('click', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
-});
 
 syncUI();
   }
-});
-
-document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
 });
 
 syncUI();
@@ -336,20 +284,9 @@ document.getElementById('heightmapFile')?.addEventListener('change', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
-});
 
 syncUI();
   }
-});
-
-document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
 });
 
 syncUI();
@@ -368,20 +305,9 @@ document.getElementById('sheetPreset')?.addEventListener('change', (e) => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
-});
 
 syncUI();
   }
-});
-
-document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
 });
 
 syncUI();
@@ -404,7 +330,7 @@ async function exportDxf() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'wall_slats.dxf';
+    a.download = (params.mode === 'shelves' ? 'shelves.dxf' : 'wall_slats.dxf');
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -422,7 +348,7 @@ document.getElementById('btn-export-dxf-side')?.addEventListener('click', export
   'wallW', 'wallH', 'baseDepth', 'maxDepth',
   'slatOrient', 'slatSpacing', 'slatThick', 'slatMaterial', 'bpMaterial', 'slatColor', 'bpColor',
   'reliefFreq', 'reliefAmp', 'reliefAngle', 'reliefPhase', 'reliefWarp',
-  'lhookEnabled', 'hookCount', 'hookWidth', 'hookLip', 'hookLipThick', 'holeOffset', 'endSetback', 'hookClearance', 'hookDogbones'
+  'lhookEnabled', 'hookCount', 'hookWidth', 'hookLip', 'hookLipThick', 'holeOffset', 'endSetback', 'hookClearance', 'layerDogbone'
 ].forEach(id => {
   const el = document.getElementById(id);
   el?.addEventListener('input', syncUI);
@@ -434,23 +360,212 @@ document.getElementById('btn-sync-thick')?.addEventListener('click', () => {
   const slatEl = document.getElementById('slatThick');
   if (bpEl && slatEl) {
     slatEl.value = bpEl.value;
-    document.getElementById('btn-explode')?.addEventListener('click', (e) => {
-  const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
-  viewer.update(params);
-});
 
 syncUI();
   }
 });
 
+syncUI();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// --- Рисование пользовательских кривых / рельефа на лету ---
+(function initLiveReliefDrawing() {
+  const drawCanvas = document.getElementById('reliefDrawCanvas');
+  if (!drawCanvas) return;
+
+  const ctx = drawCanvas.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+
+  const brushSizeEl = document.getElementById('brushSize');
+  const brushValEl = document.getElementById('brushVal');
+  const vBrushSize = document.getElementById('v-brushSize');
+  const vBrushVal = document.getElementById('v-brushVal');
+
+  brushSizeEl?.addEventListener('input', () => {
+    if (vBrushSize) vBrushSize.textContent = brushSizeEl.value;
+  });
+  brushValEl?.addEventListener('input', () => {
+    if (vBrushVal) vBrushVal.textContent = `${brushValEl.value}%`;
+  });
+
+  let drawing = false;
+  let lastPt = null;
+  let rafPending = false;
+
+  const pushToViewport = () => {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      try {
+        setCustomHeightmap(ctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+        if (typeof params !== 'undefined' && params.relief) {
+          params.relief.type = 'custom';
+        }
+        if (typeof viewer !== 'undefined' && viewer.update) {
+          viewer.update(params);
+        }
+      } catch (err) {
+        console.error('Ошибка обновления карты высот:', err);
+      }
+    });
+  };
+
+  const paintDot = (x, y) => {
+    const r = Number(brushSizeEl?.value || 22);
+    const val = Number(brushValEl?.value || 100) / 100;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const alpha = Math.max(0.08, val * 0.45);
+    const shade = Math.round(val * 255);
+    g.addColorStop(0, `rgba(${shade},${shade},${shade},${alpha})`);
+    g.addColorStop(1, `rgba(${shade},${shade},${shade},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  const getPos = (e) => {
+    const rect = drawCanvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * drawCanvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * drawCanvas.height
+    };
+  };
+
+  drawCanvas.addEventListener('pointerdown', (e) => {
+    drawing = true;
+    lastPt = getPos(e);
+    paintDot(lastPt.x, lastPt.y);
+    pushToViewport();
+    drawCanvas.setPointerCapture(e.pointerId);
+  });
+
+  drawCanvas.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    const pt = getPos(e);
+    const dx = pt.x - lastPt.x;
+    const dy = pt.y - lastPt.y;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.floor(dist / 3));
+    for (let i = 1; i <= steps; i++) {
+      paintDot(lastPt.x + (dx * i) / steps, lastPt.y + (dy * i) / steps);
+    }
+    lastPt = pt;
+    pushToViewport();
+  });
+
+  const stopDraw = () => {
+    drawing = false;
+    lastPt = null;
+  };
+  drawCanvas.addEventListener('pointerup', stopDraw);
+  drawCanvas.addEventListener('pointercancel', stopDraw);
+
+  document.getElementById('btnClearDraw')?.addEventListener('click', () => {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+    pushToViewport();
+  });
+
+  document.getElementById('btnBlurDraw')?.addEventListener('click', () => {
+    ctx.filter = 'blur(4px)';
+    ctx.drawImage(drawCanvas, 0, 0);
+    ctx.filter = 'none';
+    pushToViewport();
+  });
+})();
+
+
+
+
+// --- Синхронизация панели «Полки» ---
+(function initShelvesUI() {
+  const bindRange = (id, key, suffix = '') => {
+    const el = document.getElementById(id);
+    const valEl = document.getElementById(`v-${id}`);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      params.mode = 'shelves';
+      params.shelves[key] = Number(el.value);
+      if (valEl) valEl.textContent = `${el.value}${suffix}`;
+      if (typeof viewer !== 'undefined' && viewer.update) viewer.update(params); if (typeof nesting !== 'undefined' && nesting.compute) nesting.compute();
+    });
+  };
+  bindRange('shelfWidth', 'width', ' мм');
+  bindRange('shelfHeight', 'height', ' мм');
+  bindRange('shelfDepth', 'depth', ' мм');
+  bindRange('shelfRows', 'rows', '');
+  bindRange('shelfCols', 'cols', '');
+  bindRange('shelfWaveAmp', 'waveAmp', ' мм');
+  bindRange('shelfPitch', 'pitch', ' мм');
+  bindRange('shelfDrop', 'bottomDrop', ' мм');
+  bindRange('shelfBackH', 'backHeight', ' мм');
+  bindRange('shelfFreq', 'waveFreq', '');
+  bindRange('shelfArches', 'archCount', '');
+  bindRange('shelfLevelDrop', 'levelDrop', ' мм');
+
+  document.getElementById('shelfPreset')?.addEventListener('change', (e) => {
+    params.mode = 'shelves';
+    params.shelves.preset = e.target.value;
+    if (typeof viewer !== 'undefined' && viewer.update) viewer.update(params); if (typeof nesting !== 'undefined' && nesting.compute) nesting.compute();
+  });
+  document.getElementById('shelfThick')?.addEventListener('change', (e) => {
+    params.mode = 'shelves';
+    params.shelves.thick = Number(e.target.value);
+    if (typeof viewer !== 'undefined' && viewer.update) viewer.update(params); if (typeof nesting !== 'undefined' && nesting.compute) nesting.compute();
+  });
+
+  // Автопереключение mode при клике на вкладки «Стена» / «Полки»
+  document.querySelectorAll('.rail-btn[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.getAttribute('data-tab');
+      if (tab === 'shelves') {
+        params.mode = 'shelves';
+        if (typeof viewer !== 'undefined' && viewer.update) viewer.update(params); if (typeof nesting !== 'undefined' && nesting.compute) nesting.compute();
+      }
+      else if (tab === 'wall' || tab === 'slats' || tab === 'relief') {
+        params.mode = 'wall';
+        if (typeof viewer !== 'undefined' && viewer.update) viewer.update(params); if (typeof nesting !== 'undefined' && nesting.compute) nesting.compute();
+      }
+    });
+  });
+})();
+
 document.getElementById('btn-explode')?.addEventListener('click', (e) => {
   const on = viewer.toggleExplode?.();
-  e.currentTarget.classList.toggle('active', Boolean(on));
+  if (e?.currentTarget) e.currentTarget.classList.toggle('active', Boolean(on));
   viewer.update(params);
 });
 
-syncUI();
+
+
+
+
+
+
+
+
+
 
 
 

@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Parametric Studio — Конфигуратор стен</title>
-  <link rel="stylesheet" href="./studio.css?v=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./studio.css?v=2" />
   <script type="importmap">
     {
       "imports": {
@@ -25,6 +28,10 @@
       <button type="button" class="rail-btn" data-tab="wall">
         <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16"/></svg>
         <span>Стена</span>
+      </button>
+      <button type="button" class="rail-btn" data-tab="shelves">
+        <span class="ico">▤</span>
+        <span>Полки</span>
       </button>
       <button type="button" class="rail-btn" data-tab="slats">
         <svg viewBox="0 0 24 24"><path d="M6 4v16M10 4v16M14 4v16M18 4v16"/></svg>
@@ -126,7 +133,78 @@
           </div>
         </details>
       </div>
-
+      <!-- Вкладка: ПОЛКИ -->
+      <div class="l-pane" data-panel="shelves" style="display:none; flex-direction:column; gap:10px;">
+        <div class="panel-title"><span>Параметрические полки</span><span class="badge-orange">Beta</span></div>
+        <details class="acc" open>
+          <summary>Габариты и сетка</summary>
+          <div class="acc-body">
+            <label>
+              <span>Пресет конструкции</span>
+              <select id="shelfPreset">
+                <option value="console_drop" selected>Консоль с килем (плоский верх)</option>
+                <option value="horizon_wave">Парящая волна</option>
+                <option value="scallop_back">Двойная волна (купола)</option>
+                <option value="cascade_step">Двухуровневый каскад</option>
+                <option value="tv_wings">ТВ-консоль «Крылья»</option>
+                <option value="arch_bridge">Сводчатые кронштейны</option>
+              </select>
+            </label>
+            <label>
+              <span class="row"><span>Ширина</span><span class="val" id="v-shelfWidth">1200 мм</span></span>
+              <input id="shelfWidth" type="range" min="400" max="2800" step="20" value="1200" />
+            </label>
+            <label>
+              <span class="row"><span>Глубина</span><span class="val" id="v-shelfDepth">300 мм</span></span>
+              <input id="shelfDepth" type="range" min="150" max="600" step="10" value="300" />
+            </label>
+            <div class="grid-2">
+              <label>
+                <span>Толщина листа</span>
+                <select id="shelfThick">
+                  <option value="15">15 мм</option>
+                  <option value="18" selected>18 мм</option>
+                  <option value="21">21 мм</option>
+                </select>
+              </label>
+              <label>
+                <span class="row"><span>Амплитуда волны</span><span class="val" id="v-shelfWaveAmp">45 мм</span></span>
+                <input id="shelfWaveAmp" type="range" min="0" max="120" step="5" value="45" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label>
+                <span class="row"><span>Шаг ламелей</span><span class="val" id="v-shelfPitch">36 мм</span></span>
+                <input id="shelfPitch" type="range" min="24" max="120" step="2" value="36" />
+              </label>
+              <label>
+                <span class="row"><span>Глубина киля</span><span class="val" id="v-shelfDrop">160 мм</span></span>
+                <input id="shelfDrop" type="range" min="40" max="400" step="10" value="160" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label>
+                <span class="row"><span>Высота спинки</span><span class="val" id="v-shelfBackH">90 мм</span></span>
+                <input id="shelfBackH" type="range" min="0" max="250" step="5" value="90" />
+              </label>
+              <label>
+                <span class="row"><span>Частота волны</span><span class="val" id="v-shelfFreq">2.2</span></span>
+                <input id="shelfFreq" type="range" min="0.5" max="5" step="0.1" value="2.2" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label>
+                <span class="row"><span>Арок / куполов</span><span class="val" id="v-shelfArches">3</span></span>
+                <input id="shelfArches" type="range" min="2" max="6" step="1" value="3" />
+              </label>
+              <label>
+                <span class="row"><span>Перепад уровней</span><span class="val" id="v-shelfLevelDrop">220 мм</span></span>
+                <input id="shelfLevelDrop" type="range" min="0" max="500" step="10" value="220" />
+              </label>
+            </div>
+          </div>
+        </details>
+      </div>
       <!-- Вкладка: РЕЙКИ -->
       <div class="l-pane" data-panel="slats" style="display:none; flex-direction:column; gap:10px;">
         <div class="panel-title"><span>Рейки и крепление</span></div>
@@ -205,7 +283,27 @@
               <input id="heightmapFile" type="file" accept="image/*" />
             </label>
           </div>
-        </details>
+        
+          <div id="drawReliefBox" style="display:flex; flex-direction:column; gap:6px; margin-top:8px; padding-top:8px; border-top:1px solid #e5e7eb;">
+            <span style="font-size:12px; font-weight:600; color:#374151;">Рисование рельефа (на лету)</span>
+            <canvas id="reliefDrawCanvas" width="512" height="320"
+                    style="width:100%; border:1px solid #d1d5db; border-radius:6px; background:#000; cursor:crosshair; touch-action:none;"></canvas>
+            <div class="grid-2">
+              <label>
+                <span class="row"><span>Кисть</span><span class="val" id="v-brushSize">22</span></span>
+                <input id="brushSize" type="range" min="6" max="60" value="22" />
+              </label>
+              <label>
+                <span class="row"><span>Высота</span><span class="val" id="v-brushVal">100%</span></span>
+                <input id="brushVal" type="range" min="0" max="100" value="100" />
+              </label>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btnClearDraw" class="btn-secondary" style="flex:1;">Очистить</button>
+              <button type="button" id="btnBlurDraw" class="btn-secondary" style="flex:1;">Сгладить</button>
+            </div>
+          </div>
+</details>
 
         <details class="acc" open>
           <summary>Движок текстур</summary>
@@ -298,10 +396,7 @@
               <span>Общий вылет (BP + ЛКП + носик)</span>
               <b id="v-hookDepthTotal" style="color:var(--accent);">21.5 мм</b>
             </div>
-            <div class="layer-item">
-              <span>Dogbones для крюков (под фрезу)</span>
-              <input id="hookDogbones" type="checkbox" />
-            </div>
+
           </div>
         </details>
       </div>
@@ -472,9 +567,53 @@
     </nav>
   </div>
 
-  <script type="module" src="./app.js?v=10"></script>
+  <script type="module" src="./app.js?v=51"></script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

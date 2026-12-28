@@ -1,4 +1,5 @@
-﻿// frontend/nesting.js — раскрой, реальные профили ламелей, L/T-Hook крюки и задняя панель (BP)
+﻿import { buildShelvesGeometry } from '../core/shelves.js?v=2';
+// frontend/nesting.js — раскрой, реальные профили ламелей, L/T-Hook крюки и задняя панель (BP)
 
 export function createNestingController(params, sampleFn) {
   const state = {
@@ -51,7 +52,183 @@ export function createNestingController(params, sampleFn) {
     };
   }
 
+    function computeShelves() {
+    const data = buildShelvesGeometry(params);
+    const bpThick = Number(params.slats?.bpThick || 18);
+    const bpEnabled = params.slats?.backplate !== false;
+    const sheetW = Number(params.sheet?.width || 2440);
+    const sheetH = Number(params.sheet?.height || 1220);
+    const margin = Number(document.getElementById('nestMargin')?.value ?? params.nesting?.margin ?? 25);
+    const gap = Number(document.getElementById('nestGap')?.value ?? params.nesting?.gap ?? 15);
+    const usableW = Math.max(200, sheetW - margin * 2);
+    const usableH = Math.max(200, sheetH - margin * 2);
+
+    const lh = params.lhook || {};
+    const hookOn = Boolean(lh.enabled);
+    const isHook = (lh.type || 'lhook') === 'lhook';
+    const hkCount = Math.max(1, Number(lh.count || 2));
+    const hw = Math.max(15, Number(lh.width || 50));
+    const clr = Number(lh.clearance ?? 0.5);
+    const lip = Math.max(6, Number(lh.lip || 33));
+    const lipThick = Math.max(6, Number(lh.lipThick || 27));
+    const neck = bpThick + clr;
+    const slatThick = Number(params.shelves?.thick || 18);
+    const slotLen = hw + clr + (isHook ? lip * 1.15 : 0);
+    const slotThick = slatThick + clr;
+
+    const edgeMarginY = 10;
+    const minGapY = 18;
+    const minSpanY = data.slices.length
+      ? Math.min(...data.slices.map((s) => s.yTop - s.yBot))
+      : 0;
+    const globalAvailY = Math.max(0, minSpanY - edgeMarginY * 2);
+    const useHook = isHook && globalAvailY >= 52;
+    const globalSlotLen = Math.min(slotLen, Math.max(24, globalAvailY));
+    const globalLip = useHook ? Math.min(lip, globalSlotLen * 0.35) : 0;
+    const globalHw = Math.max(16, Math.min(hw, globalSlotLen - clr - (useHook ? globalLip * 1.1 : 0)));
+    const maxGlobalFit = Math.floor((globalAvailY + minGapY) / (globalSlotLen + minGapY));
+    const globalCount = globalAvailY >= 24 ? Math.max(1, Math.min(hkCount, maxGlobalFit)) : 0;
+
+    // Собираем детали: сначала все ламели, потом фигурный задник
+    const parts = [];
+    const bpHolesLocal = [];
+    const padX = 10;
+    const totalLen = data.length;
+    const firstS = data.slices[0];
+    const lastS = data.slices[data.slices.length - 1];
+    const bpMinX = firstS ? (firstS.x - totalLen / 2) - firstS.thick - padX : -totalLen / 2 - padX;
+    const bpMaxX = lastS ? (lastS.x - totalLen / 2) + padX : totalLen / 2 + padX;
+    const bpW = bpMaxX - bpMinX;
+    const yMinAll = data.slices.length ? Math.min(...data.slices.map((s) => s.yBot)) : -100;
+    const yMaxAll = data.slices.length ? Math.max(...data.slices.map((s) => s.yTop)) : 100;
+    const bpH = Math.max(60, yMaxAll - yMinAll);
+
+    data.slices.forEach((sl, idx) => {
+      const h = Math.max(40, sl.yTop - sl.yBot);
+      const w = Math.max(40, sl.depth + (hookOn && globalCount > 0 ? neck + (useHook ? lipThick : 0) : 0));
+      const sliceX = sl.x - totalLen / 2;
+      const slotCenterX = sliceX - sl.thick / 2;
+
+      if (hookOn && globalCount > 0) {
+        const minCenter = sl.yBot + edgeMarginY + globalSlotLen / 2;
+        const maxCenter = sl.yTop - edgeMarginY - globalSlotLen / 2;
+        for (let k = 0; k < globalCount; k++) {
+          const frac = globalCount > 1 ? k / (globalCount - 1) : 0.5;
+          const hy = minCenter + (maxCenter - minCenter) * frac;
+          bpHolesLocal.push({
+            x: slotCenterX - bpMinX,
+            y: hy - yMinAll,
+            w: slotThick,
+            h: globalSlotLen
+          });
+        }
+      }
+
+      // Строим простой профиль глубины (спинка -> полка -> нижний киль) для наглядной отрисовки
+      const prof = [];
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        // плавное сужение от полки к нижнему краю киля
+        const k = f < 0.25 ? 1.0 : Math.max(0.18, 1.0 - Math.pow((f - 0.25) / 0.75, 1.3));
+        prof.push(sl.depth * k);
+      }
+
+      parts.push({
+        id: `Shelf #${idx + 1}`,
+        label: `S${idx + 1}`,
+        w: h,
+        h: w,
+        bodyH: sl.depth,
+        rot: false,
+        profile: prof,
+        isBackplate: false,
+        slice: sl,
+        hookMeta: { hookOn, useHook, globalCount, globalSlotLen, globalLip, globalHw, neck, lipThick, clr }
+      });
+    });
+
+    if (bpEnabled && data.slices.length > 2) {
+      parts.push({
+        id: 'Backplate',
+        label: 'BP',
+        w: bpW,
+        h: bpH,
+        isBackplate: true,
+        slots: bpHolesLocal.map((h) => ({ x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h })),
+        contour: [
+          { x: 0, y: firstS.yTop - yMinAll },
+          ...data.slices.map((s) => ({ x: (s.x - totalLen / 2) - bpMinX, y: s.yTop - yMinAll })),
+          { x: bpW, y: lastS.yTop - yMinAll },
+          { x: bpW, y: lastS.yBot - yMinAll },
+          ...[...data.slices].reverse().map((s) => ({ x: (s.x - totalLen / 2) - bpMinX, y: s.yBot - yMinAll })),
+          { x: 0, y: firstS.yBot - yMinAll }
+        ],
+        bpMinX,
+        yMinAll,
+        slices: data.slices,
+        totalLen,
+        padX
+      });
+    }
+
+    // Простая строчная раскладка по листам с учётом margin и gap
+    const sheets = [[]];
+    let curX = margin;
+    let curY = margin;
+    let rowH = 0;
+    let totalPath = 0;
+    let usedArea = 0;
+
+    for (const p of parts) {
+      if (curX + p.w > margin + usableW && curX > margin) {
+        curX = margin;
+        curY += rowH + gap;
+        rowH = 0;
+      }
+      if (curY + p.h > margin + usableH && sheets[sheets.length - 1].length > 0) {
+        sheets.push([]);
+        curX = margin;
+        curY = margin;
+        rowH = 0;
+      }
+      sheets[sheets.length - 1].push({
+        ...p,
+        x: curX,
+        y: curY
+      });
+      curX += p.w + gap;
+      rowH = Math.max(rowH, p.h);
+      totalPath += 2 * (p.w + p.h);
+      usedArea += p.w * p.h;
+    }
+
+    const totalSheetArea = sheets.length * sheetW * sheetH;
+    const yieldPct = totalSheetArea > 0 ? Math.round((usedArea / totalSheetArea) * 100) : 0;
+
+    if (typeof state !== 'undefined') {
+      state.sheets = sheets;
+      state.sheetIdx = Math.min(state.sheetIdx || 0, Math.max(0, sheets.length - 1));
+      state.stats = {
+        yieldPct,
+        pathM: (totalPath / 1000).toFixed(1),
+        timeMin: Math.max(1, Math.round(totalPath / 3500))
+      };
+    }
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('nest-yield', `${yieldPct}%`);
+    setTxt('nest-path', `${(totalPath / 1000).toFixed(1)} м`);
+    setTxt('nest-time', `${Math.max(1, Math.round(totalPath / 3500))} м`);
+    setTxt('sheet-pager', `Лист #${(typeof state !== 'undefined' ? state.sheetIdx : 0) + 1} / ${sheets.length}`);
+
+    if (typeof syncLayoutExport === 'function') syncLayoutExport();
+    if (typeof renderMini === 'function') renderMini();
+    if (typeof renderBig === 'function') renderBig();
+  }
+
   function compute() {
+    if (params?.mode === 'shelves') { return computeShelves(); }
     const sheetW = Math.max(300, params.sheet.width);
     const sheetH = Math.max(300, params.sheet.height);
     const gap = Number(document.getElementById('nestGap')?.value || 15);
@@ -198,7 +375,12 @@ export function createNestingController(params, sampleFn) {
           w: Math.round(it.w * 10) / 10,
           h: Math.round(it.h * 10) / 10,
           rot: it.rot || 0,
-          slots: it.slots || undefined
+          slots: it.slots || undefined,
+          bodyH: it.bodyH || undefined,
+          label: it.label || undefined,
+          profile: it.profile || undefined,
+          hookMeta: it.hookMeta || undefined,
+          contour: it.contour || undefined
         };
       })
     );
@@ -243,8 +425,19 @@ export function createNestingController(params, sampleFn) {
       ctx.fillStyle = 'rgba(234, 88, 12, 0.08)';
       ctx.strokeStyle = '#c2410c';
       ctx.lineWidth = lineW;
-      ctx.fillRect(px, py, it.w * scale, it.h * scale);
-      ctx.strokeRect(px, py, it.w * scale, it.h * scale);
+      if (it.contour && it.contour.length > 2) {
+        ctx.beginPath();
+        ctx.moveTo(px + it.contour[0].x * scale, py + it.contour[0].y * scale);
+        for (let i = 1; i < it.contour.length; i++) {
+          ctx.lineTo(px + it.contour[i].x * scale, py + it.contour[i].y * scale);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillRect(px, py, it.w * scale, it.h * scale);
+        ctx.strokeRect(px, py, it.w * scale, it.h * scale);
+      }
       if (it.slots?.length) {
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = '#ea580c';
@@ -259,39 +452,90 @@ export function createNestingController(params, sampleFn) {
 
     const prof = it.profile;
     const hk = getHookCfg();
-    const bodyH = it.bodyH || it.h;
+    const hm = it.hookMeta;
+    const isShelf = Boolean(hm);
+    const bodyH = it.bodyH || (it.rot ? it.w : it.h);
+
+    ctx.save();
+    // При повороте на 90° рисуем ту же самую геометрию через трансформацию canvas,
+    // чтобы деталь не растягивалась и не теряла крюки (и для реек, и для полок)
+    const len = it.rot ? it.h : it.w;
+    if (it.rot) {
+      ctx.translate(px + it.w * scale, py);
+      ctx.rotate(Math.PI / 2);
+    } else {
+      ctx.translate(px, py);
+    }
 
     ctx.beginPath();
     if (!prof || prof.length < 2) {
-      ctx.rect(px, py, it.w * scale, it.h * scale);
-    } else if (it.rot) {
-      const len = it.h;
-      ctx.moveTo(px, py);
+      ctx.rect(0, 0, len * scale, (it.rot ? it.w : it.h) * scale);
+    } else if (isShelf) {
+      // Полка-нервюра: ровная тыльная кромка с L-Hook снизу, профиль волны сверху
+      const hookOff = (hm.hookOn && hm.globalCount > 0)
+        ? (hm.neck + (hm.useHook ? hm.lipThick : 0))
+        : 0;
+      const shelfH = it.bodyH || ((it.rot ? it.w : it.h) - hookOff);
+      const baseY = shelfH * scale;
+
+      ctx.moveTo(0, baseY);
       for (let s = 0; s < prof.length; s++) {
-        const sy = py + (s / (prof.length - 1)) * len * scale;
-        ctx.lineTo(px + prof[s] * scale, sy);
-      }
-      ctx.lineTo(px, py + len * scale);
-      ctx.closePath();
-    } else {
-      const len = it.w;
-      const baseY = py + bodyH * scale;
-      ctx.moveTo(px, baseY);
-      for (let s = 0; s < prof.length; s++) {
-        const sx = px + (s / (prof.length - 1)) * len * scale;
+        const sx = (s / (prof.length - 1)) * len * scale;
         ctx.lineTo(sx, baseY - prof[s] * scale);
       }
-      ctx.lineTo(px + len * scale, baseY);
+      ctx.lineTo(len * scale, baseY);
+
+      if (hm.hookOn && hm.globalCount > 0) {
+        const edgeMarginY = 10;
+        const minC = edgeMarginY + hm.globalSlotLen / 2;
+        const maxC = len - edgeMarginY - hm.globalSlotLen / 2;
+        const centers = [];
+        for (let k = 0; k < hm.globalCount; k++) {
+          const frac = hm.globalCount > 1 ? k / (hm.globalCount - 1) : 0.5;
+          centers.push(minC + (maxC - minC) * frac);
+        }
+        centers.sort((a, b) => b - a);
+        for (const cy of centers) {
+          const x1 = cy - hm.globalSlotLen / 2 + hm.clr;
+          const x0 = x1 + hm.globalHw;
+          if (hm.useHook) {
+            // Классический L-Hook: шейка вниз (neck) + зацеп в сторону (globalLip)
+            ctx.lineTo(x0 * scale, baseY);
+            ctx.lineTo(x0 * scale, baseY + hm.neck * scale);
+            ctx.lineTo((x0 + hm.globalLip) * scale, baseY + hm.neck * scale);
+            ctx.lineTo((x0 + hm.globalLip) * scale, baseY + (hm.neck + hm.lipThick) * scale);
+            ctx.lineTo(x1 * scale, baseY + (hm.neck + hm.lipThick) * scale);
+            ctx.lineTo(x1 * scale, baseY);
+          } else {
+            ctx.lineTo(x0 * scale, baseY);
+            ctx.lineTo(x0 * scale, baseY + hm.neck * scale);
+            ctx.lineTo(x1 * scale, baseY + hm.neck * scale);
+            ctx.lineTo(x1 * scale, baseY);
+          }
+        }
+      }
+      ctx.closePath();
+    } else {
+      // Обычная рейка стены
+      const baseY = bodyH * scale;
+      ctx.moveTo(0, baseY);
+      for (let s = 0; s < prof.length; s++) {
+        const sx = (s / (prof.length - 1)) * len * scale;
+        ctx.lineTo(sx, baseY - prof[s] * scale);
+      }
+      ctx.lineTo(len * scale, baseY);
       if (hk.enabled) {
-        drawHooksOnHorizontalEdge(ctx, px, baseY, len, scale, hk);
+        drawHooksOnHorizontalEdge(ctx, 0, baseY, len, scale, hk);
       }
       ctx.closePath();
     }
+
     ctx.fillStyle = fill;
     ctx.fill();
     ctx.strokeStyle = stroke;
     ctx.lineWidth = lineW;
     ctx.stroke();
+    ctx.restore();
   }
 
   function renderMini() {
@@ -613,5 +857,16 @@ export function createNestingController(params, sampleFn) {
   bindEvents();
   return { compute, renderMini, renderBig };
 }
+
+
+
+
+
+
+
+
+
+
+
 
 
