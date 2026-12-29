@@ -1,14 +1,19 @@
 ﻿import { buildShelvesGeometry } from '../core/shelves.js?v=2';
-// frontend/viewer.js — 3D-сцена Three.js с ламелями, текстурами, сглаживанием, крюками L-Hook/tenon, пазами в BP и взрыв-схемой
+import { buildSofaGeometry } from '../core/sofa.js?v=2';
+// frontend/viewer.js — 3D-сцена Three.js: тёмная галерейная студия, боковой свет, стены, полки, диваны
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { sampleHeight } from '../core/heightmap.js?v=5';
+import { sampleHeight } from '../core/heightmap.js?v=7';
+import { SceneEnvironment } from './environment.js';
 
 export class ParametricViewer {
   constructor(container) {
     this.container = container;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xe5e7eb);
+
+    // 1. Тёмная тёплая галерейная студия (эспрессо/графит)
+    this.scene.background = new THREE.Color(0x181612);
+    this.scene.fog = new THREE.Fog(0x181612, 5500, 14000);
 
     const w = container.clientWidth || 800;
     const h = container.clientHeight || 600;
@@ -18,29 +23,48 @@ export class ParametricViewer {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = false;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
     container.appendChild(this.renderer.domElement);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
 
-    // Свет
-    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
-    this.scene.add(ambient);
+    // 2. Галерейный свет: мягкий заполняющий + выразительный боковой (raking light) + контровой
+    const hemiLight = new THREE.HemisphereLight(0xfff4e0, 0x1c1a16, 0.45);
+    this.scene.add(hemiLight);
 
-    const dir = new THREE.DirectionalLight(0xffffff, 0.85);
-    dir.position.set(1500, 2200, 1800);
-    this.scene.add(dir);
+    this.keyLight = new THREE.DirectionalLight(0xfff0d4, 2.3);
+    this.keyLight.position.set(2200, 1000, 1200);
+    this.keyLight.castShadow = false;
+    this.keyLight.shadow.mapSize.width = 2048;
+    this.keyLight.shadow.mapSize.height = 2048;
+    this.keyLight.shadow.camera.near = 200;
+    this.keyLight.shadow.camera.far = 8000;
+    this.keyLight.shadow.bias = -0.0004;
+    this.keyLight.shadow.normalBias = 2.0;
+    const d = 2800;
+    this.keyLight.shadow.camera.left = -d;
+    this.keyLight.shadow.camera.right = d;
+    this.keyLight.shadow.camera.top = d;
+    this.keyLight.shadow.camera.bottom = -d;
+    this.scene.add(this.keyLight);
 
-    const backDir = new THREE.DirectionalLight(0xfff7ed, 0.55);
-    backDir.position.set(-1400, 800, -1800);
-    this.scene.add(backDir);
+    const rimLight = new THREE.DirectionalLight(0xbfd0e8, 0.4);
+    rimLight.position.set(-1800, 700, -1400);
+    this.scene.add(rimLight);
 
     this.root = new THREE.Group();
     this.exploded = false;
     this.scene.add(this.root);
 
-    // Процедурные текстуры и материалы
+    // Окружение: пол, стена, плинтус, статичный декор
+    this.env = new SceneEnvironment(this.scene);
+
+    // Процедурные текстуры и матовые материалы
     this.plywoodTex = this.makeWoodTexture('plywood');
     this.woodTex = this.makeWoodTexture('wood');
     this.bpPlywoodTex = this.makeWoodTexture('plywood');
@@ -49,17 +73,31 @@ export class ParametricViewer {
     this.bpWoodTex.repeat.set(3, 2);
 
     this.slatMat = new THREE.MeshStandardMaterial({
-      color: 0xd9a773,
+      color: 0x84947e,
       map: this.plywoodTex,
-      roughness: 0.68,
+      roughness: 0.80,
       metalness: 0.04
     });
-    this.hookMat = new THREE.MeshStandardMaterial({ color: 0xc2854d, roughness: 0.72, metalness: 0.05 });
-    this.bpMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.85, metalness: 0.08 });
-    this.slotMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    this.hookMat = new THREE.MeshStandardMaterial({ color: 0xc2854d, roughness: 0.82, metalness: 0.04 });
+    this.bpMat = new THREE.MeshStandardMaterial({ color: 0x2a2723, roughness: 0.88, metalness: 0.06 });
+    this.slotMat = new THREE.MeshBasicMaterial({ color: 0x0f0e0c });
 
     window.addEventListener('resize', () => this.onResize());
     this.animate();
+  }
+
+  /**
+   * Вращает боковой скользящий свет (для ползунка «Боковой свет» в UI)
+   */
+  setLightAngle(deg) {
+    if (!this.keyLight) return;
+    const rad = (Number(deg) * Math.PI) / 180;
+    const dist = 2800;
+    this.keyLight.position.set(
+      Math.cos(rad) * dist,
+      900 + Math.sin(rad) * 220,
+      Math.sin(rad) * dist * 0.55 + 500
+    );
   }
 
   makeWoodTexture(type) {
@@ -123,9 +161,26 @@ export class ParametricViewer {
   }
 
   resetCamera() {
-    this.camera.position.set(1600, 900, 1900);
+    this.setCameraView('3d');
+  }
+
+  setCameraView(view) {
+    const dist = 2600;
+    if (view === 'front') {
+      this.camera.position.set(0, 0, dist);
+    } else if (view === 'side') {
+      this.camera.position.set(dist, 0, 0);
+    } else if (view === 'top') {
+      this.camera.position.set(0, dist, 1);
+    } else {
+      this.camera.position.set(1600, 900, 1900);
+    }
     this.controls.target.set(0, 0, 0);
     this.controls.update();
+  }
+
+  setEnvironmentVisible(flag) {
+    if (this.env) this.env.setVisible(flag);
   }
 
   toggleExplode() {
@@ -133,7 +188,7 @@ export class ParametricViewer {
     return this.exploded;
   }
 
-    clearGroup() {
+  clearGroup() {
     if (this.group) {
       this.scene.remove(this.group);
       this.group.traverse((obj) => {
@@ -148,31 +203,39 @@ export class ParametricViewer {
   }
 
   update(params) {
-    if (params?.mode === 'shelves') { this.renderShelves(params); return; }
+    if (params?.mode === 'shelves') {
+      this.renderShelves(params);
+      return;
+    }
+    if (params?.mode === 'sofa') {
+      this.renderSofa(params);
+      return;
+    }
     this.clearGroup();
 
-    // Применяем выбранный материал и цвета
     const matType = params.slats?.material || 'plywood';
     const slatCol = params.slats?.color || '#d9a773';
-    const bpCol = params.slats?.bpColor || '#374151';
+    const bpCol = params.slats?.bpColor || '#2a2723';
     this.slatMat.color.set(slatCol);
     const bpMatType = params.slats?.bpMaterial || 'plywood';
     this.bpMat.color.set(bpCol);
     this.bpMat.map = (bpMatType === 'plywood') ? this.bpPlywoodTex : (bpMatType === 'wood' ? this.bpWoodTex : null);
     this.bpMat.needsUpdate = true;
+
     if (bpMatType === 'metal') {
       this.bpMat.metalness = 0.85;
       this.bpMat.roughness = 0.28;
     } else if (bpMatType === 'plastic') {
       this.bpMat.metalness = 0.05;
-      this.bpMat.roughness = 0.35;
+      this.bpMat.roughness = 0.42;
     } else if (bpMatType === 'wood') {
       this.bpMat.metalness = 0.02;
-      this.bpMat.roughness = 0.58;
+      this.bpMat.roughness = 0.72;
     } else {
       this.bpMat.metalness = 0.03;
-      this.bpMat.roughness = 0.72;
+      this.bpMat.roughness = 0.84;
     }
+
     this.slatMat.map = (matType === 'plywood') ? this.plywoodTex : (matType === 'wood' ? this.woodTex : null);
     this.slatMat.needsUpdate = true;
 
@@ -181,13 +244,13 @@ export class ParametricViewer {
       this.slatMat.roughness = 0.28;
     } else if (matType === 'plastic') {
       this.slatMat.metalness = 0.05;
-      this.slatMat.roughness = 0.35;
+      this.slatMat.roughness = 0.40;
     } else if (matType === 'wood') {
       this.slatMat.metalness = 0.02;
-      this.slatMat.roughness = 0.58;
+      this.slatMat.roughness = 0.72;
     } else {
       this.slatMat.metalness = 0.03;
-      this.slatMat.roughness = 0.72;
+      this.slatMat.roughness = 0.80;
     }
 
     const wallW = Number(params.wall?.width || 1500);
@@ -195,6 +258,14 @@ export class ParametricViewer {
     const baseD = Number(params.wall?.baseDepth || 50);
     const maxD = Math.max(baseD + 5, Number(params.wall?.maxDepth || 85));
     const bpThick = Number(params.wall?.backplateThickness || 21);
+
+    if (this.env) {
+      this.env.updateForMode(params.mode || 'wall', {
+        width: wallW,
+        height: wallH,
+        backplateThickness: bpThick
+      });
+    }
 
     const isHoriz = (params.slats?.orientation || 'vertical') === 'horizontal';
     const spacing = Math.max(10, Number(params.slats?.spacing || 50));
@@ -211,16 +282,16 @@ export class ParametricViewer {
     const clr = Number(lh.clearance ?? 0.5);
     const lip = Math.max(6, Number(lh.lip || 33));
     const lipThick = Math.max(6, Number(lh.lipThick || 27));
-    const holeOffset = Math.max(0, Number(lh.holeOffset || 9));
     const endSetback = Math.max(10, Number(lh.endSetback || 80));
     const neck = bpThick + clr;
     const totalHookDepth = isHook ? (neck + lipThick) : neck;
 
-    // 1. Задняя панель (BP)
     const bpZ = this.exploded ? -bpThick / 2 - 260 : -bpThick / 2;
     const bpGeo = new THREE.BoxGeometry(wallW, wallH, bpThick);
     const bpMesh = new THREE.Mesh(bpGeo, this.bpMat);
     bpMesh.position.set(0, 0, bpZ);
+    bpMesh.castShadow = false;
+    bpMesh.receiveShadow = false;
     this.root.add(bpMesh);
 
     const relief = params.relief || {};
@@ -232,12 +303,11 @@ export class ParametricViewer {
       return Math.max(0, Math.min(1, val));
     };
 
-    const steps = 96;
+    const steps = 300;
     const usableSpan = Math.max(20, slatLen - endSetback * 2);
     const slotLen = hw + clr + (isHook ? lip * 1.15 : 0);
     const slotThick = slatThick + clr;
 
-    // 2. Ламели + крюки/шипы + пазы на задней панели
     for (let i = 0; i < count; i++) {
       const tNorm = count > 1 ? i / (count - 1) : 0.5;
       const posAlongSpan = -span / 2 + i * spacing;
@@ -261,7 +331,6 @@ export class ParametricViewer {
           const lx = cx - hw / 2;
           shape.lineTo(rx, 0);
           if (isHook) {
-            // Чёткий прямоугольный L-Hook: носик смотрит ВНИЗ (-X в координатах Shape -> -Y на стене)
             shape.lineTo(rx, -totalHookDepth);
             shape.lineTo(lx - lip, -totalHookDepth);
             shape.lineTo(lx - lip, -neck);
@@ -286,6 +355,8 @@ export class ParametricViewer {
       extrudeGeo.translate(0, 0, -slatThick / 2);
 
       const mesh = new THREE.Mesh(extrudeGeo, this.slatMat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
       const slatZ = this.exploded ? 220 : 0;
       if (isHoriz) {
         mesh.rotation.x = Math.PI / 2;
@@ -331,11 +402,20 @@ export class ParametricViewer {
 
     const data = buildShelvesGeometry(params);
     const scale = 1;
-    const mat = this.slatMat || new THREE.MeshStandardMaterial({ color: 0xd9a773, roughness: 0.65 });
+    const mat = this.slatMat || new THREE.MeshStandardMaterial({ color: 0x84947e, roughness: 0.80 });
     const totalLen = data.length;
 
     const bpThick = Number(params.slats?.bpThick || 18);
     const bpEnabled = params.slats?.backplate !== false;
+
+    if (this.env) {
+      this.env.updateForMode('shelves', {
+        width: totalLen,
+        height: 900,
+        backplateThickness: bpThick
+      });
+    }
+
     const lh = params.lhook || {};
     const hookOn = Boolean(lh.enabled);
     const isHook = (lh.type || 'lhook') === 'lhook';
@@ -354,9 +434,7 @@ export class ParametricViewer {
 
     const bpHoles = [];
 
-    // 1. Предпроход: находим самую узкую часть волны и адаптируем ВСЕ крюки одинаково
     const edgeMarginY = 10;
-    const edgeMarginX = 10;
     const minGapY = 18;
     const minSpanY = data.slices.length
       ? Math.min(...data.slices.map((s) => s.yTop - s.yBot))
@@ -376,15 +454,12 @@ export class ParametricViewer {
       const yShelf = sl.yShelf;
       const yBot = sl.yBot;
       const rEdge = Math.min(28, d * 0.14);
-      const spanY = yTop - yBot;
       const sliceX = sl.x - totalLen / 2;
 
       shape.moveTo(0, yBot);
-
       const slotCenterX = sliceX - sl.thick / 2;
-      const safeX = true; // т.к. задняя панель сама гарантирует отступ >= 10 мм за крайними ламелями
 
-      if (hookOn && safeX && globalCount > 0) {
+      if (hookOn && globalCount > 0) {
         const hookYs = [];
         const minCenter = yBot + edgeMarginY + globalSlotLen / 2;
         const maxCenter = yTop - edgeMarginY - globalSlotLen / 2;
@@ -395,8 +470,6 @@ export class ParametricViewer {
         hookYs.sort((a, b) => a - b);
 
         for (const hy of hookYs) {
-          // Крюк застёгивается строго ВНИЗ: верх паза совпадает с верхом крюка (y1),
-          // а внизу под ним есть место ровно под зацеп (globalLip)
           const slotTop = hy + globalSlotLen / 2;
           const slotBot = hy - globalSlotLen / 2;
           const y1 = slotTop - clr;
@@ -447,12 +520,11 @@ export class ParametricViewer {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(sliceX * scale, 0, slatZ * scale);
       mesh.scale.set(scale, scale, scale);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
       this.group.add(mesh);
     }
 
-    // Фигурная задняя панель по плавной волне со сквозными пазами (+10 мм поля за крайними ламелями)
     if (bpEnabled && data.slices.length > 2) {
       const padX = 10;
       const firstS = data.slices[0];
@@ -500,40 +572,111 @@ export class ParametricViewer {
       });
       const bpMesh = new THREE.Mesh(bpGeo, this.bpMat || mat);
       bpMesh.position.set(0, 0, bpZ * scale);
-      bpMesh.castShadow = true;
-      bpMesh.receiveShadow = true;
+      bpMesh.castShadow = false;
+      bpMesh.receiveShadow = false;
       this.group.add(bpMesh);
     }
 
     this.scene.add(this.group);
   }
+
+  renderSofa(params) {
+    this.clearGroup();
+    this.group = new THREE.Group();
+
+    const data = buildSofaGeometry(params);
+    const s = params.sofa || params;
+    const xray = Boolean(s.xray);
+
+    if (this.env) {
+      this.env.updateForMode('sofa', {
+        width: data.length,
+        height: data.height,
+        backplateThickness: 18
+      });
+    }
+
+    const ribMat = this.slatMat.clone();
+    if (xray) {
+      ribMat.transparent = true;
+      ribMat.opacity = 0.14;
+      ribMat.depthWrite = false;
+    }
+
+    const rodMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      metalness: 0.85,
+      roughness: 0.25
+    });
+
+    const explodeShift = this.exploded ? 1.35 : 1.0;
+
+    for (const rib of data.ribs) {
+      if (!rib.pts || rib.pts.length < 3) continue;
+
+      const shape = new THREE.Shape();
+      shape.moveTo(rib.pts[0].z, rib.pts[0].y);
+      for (let i = 1; i < rib.pts.length; i++) {
+        shape.lineTo(rib.pts[i].z, rib.pts[i].y);
+      }
+      shape.closePath();
+
+      if (rib.cutouts && rib.cutouts.length) {
+        for (const c of rib.cutouts) {
+          const hole = new THREE.Path();
+          hole.moveTo(c.z0, c.y0);
+          hole.lineTo(c.z1, c.y0);
+          hole.lineTo(c.z1, c.y1);
+          hole.lineTo(c.z0, c.y1);
+          hole.closePath();
+          shape.holes.push(hole);
+        }
+      }
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: rib.thick,
+        bevelEnabled: !xray,
+        bevelThickness: 0.8,
+        bevelSize: 0.6,
+        bevelSegments: 2
+      });
+
+      geo.translate(0, 0, -rib.thick / 2);
+      geo.rotateY(-Math.PI / 2);
+
+      const mesh = new THREE.Mesh(geo, ribMat);
+      mesh.position.set(rib.x * explodeShift, 0, 0);
+      mesh.castShadow = !xray;
+      mesh.receiveShadow = !xray;
+      this.group.add(mesh);
+    }
+
+    if (data.assembly?.rods?.length) {
+      for (const rod of data.assembly.rods) {
+        const ribStart = data.ribs[rod.ribStart - 1];
+        const ribEnd = data.ribs[rod.ribEnd - 1];
+        if (!ribStart || !ribEnd) continue;
+
+        const x0 = ribStart.x * explodeShift;
+        const x1 = ribEnd.x * explodeShift;
+        const len = Math.max(rod.lengthMm, Math.abs(x1 - x0) + 30);
+        const centerX = (x0 + x1) / 2;
+
+        const rGeo = new THREE.CylinderGeometry(
+          rod.holeDiameterMm / 2,
+          rod.holeDiameterMm / 2,
+          len,
+          12
+        );
+        rGeo.rotateZ(Math.PI / 2);
+
+        const rMesh = new THREE.Mesh(rGeo, rodMat);
+        rMesh.position.set(centerX, rod.yMm, rod.zMm);
+        rMesh.castShadow = false;
+        this.group.add(rMesh);
+      }
+    }
+
+    this.scene.add(this.group);
+  }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
